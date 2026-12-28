@@ -1,0 +1,388 @@
+from math import ceil
+
+from PySide6.QtCore import Qt, QPointF, QRectF, QVariantAnimation, Signal
+from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF
+from PySide6.QtWidgets import QCheckBox, QGraphicsView, QGraphicsScene, QLineEdit, QSpinBox, QComboBox
+
+from .analysis import overview, swap_plan
+from .models import BEES, COMBOS, Bee, Cell
+from .widgets import Button, Dialog, choice, form, label, layout, message, mix, panel, picture, portrait, row, scroll
+
+
+class HiveMap(QGraphicsView):
+    selected = Signal(int)
+    edit = Signal(int)
+    swap = Signal(int, int)
+
+    def __init__(self, hive, levels, selected, highlights=()):
+        super().__init__()
+        self.setScene(QGraphicsScene(self))
+        self.setSceneRect(0, 0, 1, 1)
+        self.setMouseTracking(True)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setMinimumSize(208, 328)
+        self.HIVE = hive
+        self.LEVELS = levels
+        self.SELECTED = selected
+        self.HIGHLIGHTS = highlights
+        self.START = self.HOVER = self.LAST = None
+        self.FADE = QVariantAnimation(self)
+        self.FADE.setDuration(120)
+        self.FADE.setStartValue(0.0)
+        self.FADE.setEndValue(1.0)
+        self.FADE.valueChanged.connect(lambda: self.viewport().update())
+
+    def geometry_for_cell(self, i):
+        height = (ceil(len(self.HIVE.cells) / 5) + .5) * .88
+        w = min((self.viewport().width() - 4) / 4.10, (self.viewport().height() - 4) / height)
+        x = (self.viewport().width() - w * 4.10) / 2 + i % 5 * .775 * w
+        y = (self.viewport().height() - w * height) / 2 + (i // 5 + (i % 5 % 2) / 2) * .88 * w
+        h = .83 * w
+        return QPolygonF([QPointF(x + a * w, y + b * h) for a, b in
+                          ((0, .5), (.25, 0), (.75, 0), (1, .5), (.75, 1), (.25, 1))])
+
+    def at(self, point):
+        for i in range(len(self.HIVE.cells)):
+            if self.geometry_for_cell(i).containsPoint(point, Qt.OddEvenFill):
+                return i
+
+    def paintEvent(self, event):
+        painter = QPainter(self.viewport())
+        painter.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
+        painter.fillRect(self.viewport().rect(), QColor("#111114"))
+        for i, cell in enumerate(self.HIVE.cells):
+            poly = self.geometry_for_cell(i)
+            rect = poly.boundingRect()
+            w, h = rect.width(), rect.height()
+            hover = self.FADE.currentValue() or 0
+            value = hover if i == self.HOVER else 1 - hover if i == self.LAST else 0
+            bg = "#381012" if i == self.SELECTED else "#18181d"
+            edge = "#dc2626" if i == self.SELECTED else "#da9b35" if i in self.HIGHLIGHTS else "#45454c"
+            painter.setBrush(mix(bg, "#371719", value))
+            painter.setPen(QPen(mix(edge, "#dc2626", value), 1.45 if i == self.SELECTED else 1))
+            painter.drawPolygon(poly)
+            font = QFont("Segoe UI")
+            font.setPixelSize(max(10, min(16, int(w * .22))))
+            painter.setFont(font)
+            painter.setPen(QColor("#9898a1"))
+            bee = cell.bee
+            if not bee:
+                mark = {"Empty": "+", "Locked": "×", "Not visible": "?"}
+                painter.drawText(rect, Qt.AlignCenter, mark[cell.state])
+                continue
+            pix = picture(bee.species)
+            if pix.isNull():
+                painter.drawText(rect, Qt.AlignCenter, bee.species[:3].title())
+            else:
+                ratio = min(.95 * w / pix.width(), (.77 if self.LEVELS else .9) * h / pix.height())
+                pw, ph = pix.width() * ratio, pix.height() * ratio
+                target = QRectF(rect.center().x() - pw / 2, rect.y() + h * (.4 if self.LEVELS else .5) - ph / 2, pw, ph)
+                painter.drawPixmap(target, pix, QRectF(pix.rect()))
+            painter.setPen(QColor("#ffffff"))
+            if bee.gifted:
+                painter.drawText(rect.adjusted(w * .21, -1, 0, 0), Qt.AlignLeft | Qt.AlignTop, "★")
+            if cell.fixed:
+                painter.drawText(rect.adjusted(0, -1, -w * .21, 0), Qt.AlignRight | Qt.AlignTop, "◆")
+            if self.LEVELS:
+                font.setWeight(QFont.DemiBold)
+                painter.setFont(font)
+                area = rect.adjusted(0, 0, -w * .22, -h * .02)
+                flag = Qt.AlignRight | Qt.AlignBottom
+                number = str(bee.level or "?")
+                painter.setPen(QColor("#101014"))
+                for dx, dy in ((0, -1), (1, 0), (-1, 0), (0, 1)):
+                    painter.drawText(area.translated(dx, dy), flag, number)
+                painter.setPen(QColor("#ffffff"))
+                painter.drawText(area, flag, number)
+        painter.end()
+
+    def hover(self, i):
+        if self.HOVER != i:
+            self.LAST, self.HOVER = self.HOVER, i
+            self.FADE.stop()
+            self.FADE.start()
+            self.viewport().setCursor(Qt.PointingHandCursor if i is not None else Qt.ArrowCursor)
+
+    def mouseMoveEvent(self, event):
+        self.hover(self.at(event.position()))
+
+    def leaveEvent(self, event):
+        self.hover(None)
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self.START = self.at(event.position())
+
+    def mouseReleaseEvent(self, event):
+        i, start = self.at(event.position()), self.START
+        self.START = None
+        if start is not None and i is not None:
+            if i == start:
+                self.SELECTED = i
+                self.viewport().update()
+                self.selected.emit(i)
+            else:
+                self.swap.emit(start, i)
+
+    def mouseDoubleClickEvent(self, event):
+        i = self.at(event.position())
+        if i is not None:
+            self.edit.emit(i)
+
+    def wheelEvent(self, event):
+        event.ignore()
+
+
+def edit_cell(parent, cell):
+    dialog = Dialog(parent, "Edit bee" if cell.bee else "Add bee")
+    grid = form(dialog.BOX)
+    original = cell.bee
+    state = choice(["Occupied", "Empty", "Not visible", "Locked"], cell.state if cell.state != "Empty" else "Occupied")
+    grid.addRow("Cell state", state)
+    species = QComboBox()
+    species.setEditable(True)
+    species.setInsertPolicy(QComboBox.NoInsert)
+    for bee in sorted(BEES.values(), key=lambda b: b.name):
+        species.addItem(bee.name, bee.id)
+    species.completer().setFilterMode(Qt.MatchContains)
+    species.setCurrentText(BEES[original.species].name if original else "Basic Bee")
+    grid.addRow("Bee", species)
+    level = QSpinBox()
+    level.setRange(0, 99)
+    level.setSpecialValueText("Unknown")
+    grid.addRow("Level", level)
+    gifted = choice(["Unknown", "Gifted", "Standard"])
+    grid.addRow("Gifted", gifted)
+    mutation = choice(["Unknown", "None"] + sorted({c.mutation for c in COMBOS.values() if c.mutation}))
+    mutation.setEditable(True)
+    grid.addRow("Mutation", mutation)
+    beequip = QLineEdit()
+    grid.addRow("Beequip", beequip)
+    fixed = QCheckBox("Lock position")
+    fixed.setChecked(cell.fixed)
+    protected = QCheckBox("Protect from replacement")
+    grid.addRow("", fixed)
+    grid.addRow("", protected)
+
+    def update():
+        for item in (species, level, gifted, mutation, beequip, protected):
+            item.setEnabled(state.currentText() == "Occupied")
+
+    def reset():
+        current = original if original and species.currentText() == BEES[original.species].name else None
+        level.setValue((current.level or 0) if current else 0)
+        gifted.setCurrentIndex({None: 0, True: 1, False: 2}[current.gifted if current else None])
+        mutation.setCurrentText(current.mutation if current else "Unknown")
+        beequip.setText(current.beequip if current else "Unknown")
+        protected.setChecked(bool(current and current.protected))
+
+    result = []
+    def save():
+        bee = None
+        if state.currentText() == "Occupied":
+            index = species.findText(species.currentText(), Qt.MatchFixedString)
+            if index < 0:
+                raise ValueError("Choose a bee from the list.")
+            selected = species.itemData(index)
+            bee = Bee(species=selected, level=level.value() or None, gifted=[None, True, False][gifted.currentIndex()],
+                      mutation=mutation.currentText().strip() or "Unknown", beequip=beequip.text().strip() or "Unknown",
+                      protected=protected.isChecked())
+            if original and original.species == selected:
+                bee.id = original.id
+        if original and (not bee or bee.id != original.id) and (original.protected or cell.fixed):
+            raise ValueError("Remove the lock or protection and save before replacing this bee.")
+        result.append(Cell(state=state.currentText(), bee=bee, fixed=fixed.isChecked()))
+
+    state.currentTextChanged.connect(update)
+    species.currentTextChanged.connect(reset)
+    reset()
+    update()
+    dialog.actions("Save", save)
+    if dialog.exec():
+        return result[0]
+
+
+def show_report(parent, hive):
+    dialog = Dialog(parent, "Hive summary", 470)
+    box = scroll(dialog.BOX)
+    for key, value in overview(hive).items():
+        if isinstance(value, dict):
+            box.addWidget(label(key, "heading"))
+            for name, count in value.most_common():
+                box.addWidget(label(f"{name}   {count}", "muted"))
+        else:
+            box.addWidget(label(f"{key}   {value}"))
+    box.addStretch()
+    dialog.resize(470, 510)
+    dialog.exec()
+
+
+def render_hive(window, parent):
+    profile = window.STORE.PROFILE
+    hive = profile.hive
+    if window.QUEST_LINK:
+        link = row(parent)
+        link.addWidget(Button("Back to Quest", lambda: window.open_page(1)))
+        link.addStretch()
+    main = row(parent, 16)
+    board = panel(main, stretch=6)
+    title = row(board)
+    title.addWidget(label("Hive layout", "heading"))
+    title.addStretch()
+    title.addWidget(Button("Summary", lambda: show_report(window, hive)))
+    stats = overview(hive)
+    board.addWidget(label("     ".join(f"{k}   {stats[k]}" for k in ("Bees", "Gifted", "Avg. level")), "muted"))
+    window.INDEX = min(window.INDEX, len(hive.cells) - 1)
+    canvas = HiveMap(hive, profile.levels, window.INDEX, window.HIGHLIGHTS)
+    board.addWidget(canvas, 1)
+    legend = row(board, 7)
+    legend.addWidget(label("★  Gifted   ", "muted"))
+    mark = label("")
+    mark.setFixedSize(14, 14)
+    mark.setStyleSheet("background:#381012; border:1px solid #dc2626;")
+    legend.addWidget(mark)
+    legend.addWidget(label("Selected", "muted"))
+    legend.addStretch()
+    levels = QCheckBox("Levels")
+    levels.setChecked(profile.levels)
+    legend.addWidget(levels)
+    levels.toggled.connect(lambda on: window.change("Levels display", levels=on))
+
+    side = layout()
+    main.addLayout(side, 5)
+
+    def edit(i):
+        window.INDEX = i
+        changed = edit_cell(window, hive.cells[i])
+        if changed is not None and changed != hive.cells[i]:
+            updated = hive.model_copy(deep=True)
+            updated.cells[i] = changed
+            window.save_hive(updated, "Edited hive")
+
+    def select(i):
+        window.INDEX = i
+        if side.count():
+            old = side.takeAt(0).widget()
+            old.hide()
+            old.deleteLater()
+        info = panel(side, stretch=1)
+        cell = hive.cells[i]
+        bee = cell.bee
+        top = row(info)
+        top.addWidget(label("Selected bee", "heading"), 1)
+        if bee:
+            top.addWidget(label({True: "★ Gifted", False: "Standard", None: "Gifted unknown"}[bee.gifted], "muted"))
+            info.addWidget(portrait(bee.species))
+            data = BEES[bee.species]
+            grid = form(info)
+            for name, value in (("Name", data.name), ("Level", bee.level or "Unknown"), ("Rarity", data.rarity),
+                                ("Color", data.color), ("Mutation", bee.mutation), ("Beequip", bee.beequip)):
+                grid.addRow(label(name, "muted"), label(value))
+            fixed = QCheckBox("Lock position")
+            fixed.setChecked(cell.fixed)
+            fixed.toggled.connect(lambda on: lock(i, on))
+            info.addWidget(fixed)
+        else:
+            info.addStretch()
+            info.addWidget(label("Your hive is empty" if not stats["Bees"] and cell.state == "Empty" else cell.state, "heading"))
+            info.addWidget(label("Select a cell and add a bee. Double-click any cell to edit it.", "muted", True))
+        info.addStretch()
+        buttons = row(info)
+        buttons.addWidget(Button("Edit Bee" if bee else "Add Bee", lambda: edit(i), True))
+        buttons.addWidget(Button("Preview Changes", lambda: preview(window)))
+        buttons.addStretch()
+        info.parentWidget().show()
+
+    def lock(i, on):
+        updated = hive.model_copy(deep=True)
+        updated.cells[i].fixed = on
+        window.save_hive(updated, "Changed position lock")
+
+    def swap(start, end):
+        try:
+            updated = hive.model_copy(deep=True)
+            updated.swap(start, end)
+            if message(window, "Swap bees", "Swap these two bees with their levels, mutations and beequips?", "Swap"):
+                window.INDEX = end
+                window.save_hive(updated, "Swapped two bees")
+        except ValueError as error:
+            message(window, "Swap bees", str(error))
+
+    canvas.selected.connect(select)
+    canvas.edit.connect(edit)
+    canvas.swap.connect(swap)
+    select(window.INDEX)
+
+
+def preview(window):
+    store = window.STORE
+    draft, stale = store.draft()
+    saved = store.PROFILE.hive
+    if stale:
+        if not message(window, "Outdated draft", "Your saved hive changed. Discard the old draft?", "Discard"):
+            return
+        store.discard_draft()
+        draft = None
+    draft = draft or saved.model_copy(deep=True)
+    dialog = Dialog(window, "Preview Changes", 800)
+    maps = row(dialog.BOX)
+    left = panel(maps, "Saved hive", 1)
+    right = panel(maps, "Draft · drag to swap", 1)
+    left.addWidget(HiveMap(saved, store.PROFILE.levels, None), 1)
+    canvas = HiveMap(draft, store.PROFILE.levels, window.INDEX)
+    right.addWidget(canvas, 1)
+    status = label("", "muted", True)
+    dialog.BOX.addWidget(status)
+
+    def update():
+        steps = swap_plan(saved, draft)
+        if draft != saved:
+            store.save_draft(draft)
+        else:
+            store.discard_draft()
+        canvas.viewport().update()
+        if steps is None:
+            text = "Composition changed. Swap cost unavailable."
+        else:
+            text = f"Swaps   {len(steps)}     Return   {len(steps)}"
+            stock = store.PROFILE.swappers
+            if stock is not None and stock < len(steps):
+                text += f"     Missing   {len(steps) - stock} Slot-Swapper"
+        status.setText(text)
+
+    def swap(a, b):
+        try:
+            if saved.cells[a].fixed or saved.cells[b].fixed:
+                raise ValueError("Unlock these positions in the saved hive first.")
+            draft.swap(a, b)
+            update()
+        except ValueError as error:
+            message(dialog, "Swap bees", str(error))
+
+    def edit(i):
+        cell = edit_cell(dialog, draft.cells[i])
+        if cell:
+            draft.cells[i] = cell
+            update()
+
+    def discard():
+        if message(dialog, "Restore Original Hive", "Discard all draft changes?", "Restore"):
+            store.discard_draft()
+            dialog.reject()
+
+    def apply():
+        if window.save_hive(draft, "Applied hive draft", discard=True):
+            dialog.accept()
+
+    canvas.swap.connect(swap)
+    canvas.edit.connect(edit)
+    buttons = row(dialog.BOX)
+    buttons.addWidget(Button("Edit Draft Bee", lambda: edit(canvas.SELECTED)))
+    buttons.addWidget(Button("Restore Original Hive", discard))
+    buttons.addStretch()
+    buttons.addWidget(Button("Keep Draft", dialog.reject))
+    buttons.addWidget(Button("Apply Changes", apply, True))
+    update()
+    dialog.resize(880, 610)
+    dialog.exec()

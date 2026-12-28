@@ -1,0 +1,793 @@
+{
+  "checked_on": "2026-12-28",
+  "baseline": "beesmas-2026.12.25",
+  "description": "наблюдения для сверки источников. файл не является пакетом игровых правил. reference_date — дата описываемой версии, обновления или сверки автора. null означает, что дату установить не удалось.",
+  "sources": {
+    "roblox": {
+      "spec_ref": 1,
+      "title": "Roblox · Bee Swarm Simulator",
+      "url": "https://www.roblox.com/games/1537690962/Bee-Swarm-Simulator",
+      "reference_date": null,
+      "note": "официальная страница игры и автора. рецептов и таблиц версий нет"
+    },
+    "updates": {
+      "spec_ref": 2,
+      "title": "BSSMeta · журнал обновлений",
+      "url": "https://bssmeta.org/updates",
+      "reference_date": "2026-12-25",
+      "note": "запуск основной игры и исправление Spirit Bear. изменения самого сайта вынесены отдельно"
+    },
+    "combos": {
+      "spec_ref": 3,
+      "title": "BSSMeta · Hive Combos",
+      "url": "https://bssmeta.org/guides/hive-combos",
+      "reference_date": "2026-12-25",
+      "note": "карточки, награды и журнал изменений. авторы предупреждают об отсутствии собственной игровой проверки"
+    },
+    "wiki_combos": {
+      "spec_ref": 4,
+      "title": "Wiki · Hive Combo",
+      "url": "https://beeswarmsimulatorwiki.com/wiki/hive-combo/",
+      "reference_date": "2026-12-28",
+      "note": "ограничения и таблица составов. в таблице есть пропуск и расхождения"
+    },
+    "swap": {
+      "spec_ref": 5,
+      "title": "Wiki · Slot-Swapper",
+      "url": "https://beeswarmsimulatorwiki.com/wiki/slot-swapper/",
+      "reference_date": "2026-12-28",
+      "note": "обмен и перенос свойств экземпляра"
+    },
+    "anomaly": {
+      "spec_ref": 6,
+      "title": "Wiki · Anomaly",
+      "url": "https://beeswarmsimulatorwiki.com/wiki/anomaly/",
+      "reference_date": "2026-12-28",
+      "note": "поля, способы запуска и прогресс задания Onett"
+    },
+    "beesmas": {
+      "spec_ref": 7,
+      "title": "BSSMeta · Beesmas",
+      "url": "https://bssmeta.org/guides/beesmas",
+      "reference_date": "2026-12-25",
+      "note": "задания запуска, отличие от PTR, наблюдение King Beetle"
+    },
+    "rock": {
+      "spec_ref": 8,
+      "title": "BSS Tools · Rock Star",
+      "url": "https://bss-tools.com/hive-combos/rock-star",
+      "reference_date": "2026-12-25",
+      "note": "детали пяти позиций и мутации"
+    },
+    "gum": {
+      "spec_ref": 8,
+      "title": "BSS Tools · Bubblegum Grenades",
+      "url": "https://bss-tools.com/hive-combos/bubblegum-grenades",
+      "reference_date": "2026-12-25",
+      "note": "условие Gifted для конкретной пчелы"
+    },
+    "amulets": {
+      "spec_ref": 9,
+      "title": "BSSMeta · Amulets",
+      "url": "https://bssmeta.org/guides/amulets",
+      "reference_date": "2026-11-21",
+      "note": "семейства и статы. советы по сборкам субъективны, справочник до декабрьского обновления"
+    },
+    "gifted": {
+      "spec_ref": 10,
+      "title": "Wiki · Gifted Bee",
+      "url": "https://beeswarmsimulatorwiki.com/wiki/gifted-bee/index.html",
+      "reference_date": "2026-09-25",
+      "note": "уникальность бонуса вида"
+    },
+    "panda": {
+      "spec_ref": 10,
+      "title": "Wiki · Panda Bear",
+      "url": "https://beeswarmsimulatorwiki.com/wiki/panda-bear/",
+      "reference_date": "2026-12-25",
+      "note": "доступ и цепочки заданий"
+    },
+    "star": {
+      "spec_ref": 11,
+      "title": "Wiki · Star Amulet",
+      "url": "https://beeswarmsimulatorwiki.com/wiki/star-amulet/index.html",
+      "reference_date": "2026-09-25",
+      "note": "ступени и пассивки до обновления"
+    },
+    "changes": {
+      "spec_ref": null,
+      "title": "BSS Tools · журнал комбо",
+      "url": "https://bss-tools.com/hive-combos/changelog",
+      "reference_date": "2026-12-25",
+      "note": "изменения основного выпуска отдельно от тестовых версий 20 и 22 декабря"
+    },
+    "honey_buds": {
+      "spec_ref": null,
+      "title": "BSS Tools · Honey Buds",
+      "url": "https://bss-tools.com/hive-combos/honey-buds",
+      "reference_date": "2026-12-25",
+      "note": "дополнительная карточка отсутствующего в таблице вики комбо"
+    },
+    "quick": {
+      "spec_ref": null,
+      "title": "BSS Tools · Quick Converters",
+      "url": "https://bss-tools.com/hive-combos/quick-converters",
+      "reference_date": "2026-12-25",
+      "note": "самостоятельная карточка"
+    },
+    "hustle": {
+      "spec_ref": null,
+      "title": "BSS Tools · Hive Hustle",
+      "url": "https://bss-tools.com/hive-combos/hive-hustle",
+      "reference_date": "2026-12-25",
+      "note": "самостоятельная карточка и прежнее название"
+    },
+    "quest_log": {
+      "spec_ref": null,
+      "title": "Output Lag · Beesmas 2026",
+      "url": "https://outputlag.com/guides/bee-swarm-beesmas-2026-quests/",
+      "reference_date": "2026-12-27",
+      "note": "состояние цепочки Bee Bear на 14:30 UTC и сообщение о Honeyday за 26 декабря"
+    },
+    "rune": {
+      "spec_ref": null,
+      "title": "Wiki · Rune",
+      "url": "https://beeswarmsimulatorwiki.com/wiki/rune/",
+      "reference_date": "2026-12-28",
+      "note": "случайные и постоянные руны, требования по значкам"
+    },
+    "anomaly_guide": {
+      "spec_ref": null,
+      "title": "BSSMeta · Anomalies",
+      "url": "https://bssmeta.org/guides/anomalies",
+      "reference_date": "2026-12-25",
+      "note": "частично по тестовому серверу, таймеры требуют проверки"
+    },
+    "bees": {
+      "spec_ref": null,
+      "title": "Wiki · Bees",
+      "url": "https://beeswarmsimulatorwiki.com/wiki/bees/index.html",
+      "reference_date": "2026-12-24",
+      "note": "виды пчёл и предел занятых сот"
+    },
+    "slots": {
+      "spec_ref": null,
+      "title": "Wiki · Hive Slot",
+      "url": "https://beeswarmsimulatorwiki.com/wiki/hive-slot/",
+      "reference_date": "2026-12-20",
+      "note": "обычная вместимость улья"
+    },
+    "tokens": {
+      "spec_ref": null,
+      "title": "Wiki · Ability Tokens",
+      "url": "https://beeswarmsimulatorwiki.com/wiki/ability-tokens/index.html",
+      "reference_date": "2026-12-10",
+      "note": "источники способностей и условия срабатывания"
+    },
+    "mutations": {
+      "spec_ref": null,
+      "title": "BSSMeta · Mutations and Gifted",
+      "url": "https://bssmeta.org/guides/mutations-gifted",
+      "reference_date": "2026-11-25",
+      "note": "мутации и повторные бонусы"
+    },
+    "fields": {
+      "spec_ref": null,
+      "title": "BSSMeta · Fields",
+      "url": "https://bssmeta.org/guides/fields",
+      "reference_date": "2026-11-24",
+      "note": "поля, цвета, требования доступа"
+    },
+    "quests": {
+      "spec_ref": null,
+      "title": "BSSMeta · Quests",
+      "url": "https://bssmeta.org/guides/quests",
+      "reference_date": null,
+      "note": "цепочки NPC и доступ к заданиям"
+    },
+    "king": {
+      "spec_ref": null,
+      "title": "Wiki · King Beetle Amulet",
+      "url": "https://beeswarmsimulatorwiki.com/wiki/king-beetle-amulet/",
+      "reference_date": "2026-09-25",
+      "note": "старые диапазоны. непригодно для опровержения декабрьской строки"
+    },
+    "beequips": {
+      "spec_ref": null,
+      "title": "BSSMeta · Beequips",
+      "url": "https://bssmeta.org/guides/beequips",
+      "reference_date": null,
+      "note": "рекомендации по экипировке сообщества, без автоматического назначения весов"
+    }
+  },
+  "rules": [
+    {
+      "id": "game.identity",
+      "scope": "official",
+      "version": "2026-12-28",
+      "checked_on": "2026-12-28",
+      "status": "verified",
+      "sources": [
+        "roblox"
+      ],
+      "note": "на странице Roblox игра Bee Swarm Simulator указана за @Onett, идентификатор места 1537690962."
+    },
+    {
+      "id": "release.start",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "updates",
+        "combos",
+        "changes",
+        "quest_log"
+      ],
+      "note": "основной выпуск Beesmas датирован 25 декабря 2026. точное время старта для расчётов не используется."
+    },
+    {
+      "id": "release.spirit",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "updates",
+        "beesmas"
+      ],
+      "note": "задание Spirit Bear появилось отдельным исправлением позднее в день запуска."
+    },
+    {
+      "id": "release.honeyday",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "quest_log"
+      ],
+      "note": "26 декабря на новых серверах отмечено начало Honeyday. календарь будущих усилений требует повторной проверки."
+    },
+    {
+      "id": "season.chain",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "beesmas",
+        "quest_log"
+      ],
+      "note": "на 27 декабря, 14:30 UTC, описаны 15 заданий других персонажей и первые три задания Bee Bear."
+    },
+    {
+      "id": "season.later",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "unknown",
+      "sources": [
+        "quest_log",
+        "updates"
+      ],
+      "note": "наличие следующих этапов Bee Bear после указанного среза и полный перечень правок 28 декабря не установлены."
+    },
+    {
+      "id": "season.honey_bee",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "beesmas",
+        "quest_log"
+      ],
+      "note": "цель The Handsome у Honey Bee относится к открытию комбо."
+    },
+    {
+      "id": "season.gummy_bear",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "beesmas",
+        "quest_log"
+      ],
+      "note": "в задании Gummy Bear описан отдельный счётчик 500 пойманных бросков Bubblegum Grenades. сборка комбо его не завершает."
+    },
+    {
+      "id": "season.gummy_old",
+      "scope": "ptr",
+      "version": "ptr-dec-2026",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "beesmas"
+      ],
+      "note": "раннее тестовое задание упоминало 1000 пузырей. исключить из основной версии."
+    },
+    {
+      "id": "combo.history",
+      "scope": "ptr",
+      "version": "ptr-dec-2026",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "combos",
+        "changes"
+      ],
+      "note": "ранние версии каталога на 125 и 202 комбо, а также таблицы изменений 20 и 22 декабря относятся к тестам. совпадение числа записей с релизом не гарантирует совпадение схем."
+    },
+    {
+      "id": "combo.live_total",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "combos",
+        "wiki_combos",
+        "updates"
+      ],
+      "note": "ориентир основного выпуска — 204 комбо. число в игровом меню требует прямой сверки."
+    },
+    {
+      "id": "combo.sources",
+      "scope": "source_audit",
+      "version": "2026-12-28",
+      "checked_on": "2026-12-28",
+      "status": "verified",
+      "sources": [
+        "combos",
+        "wiki_combos",
+        "honey_buds"
+      ],
+      "note": "в разметке BSSMeta 204 разных идентификатора и 695 позиций. в таблице вики 203 названия. разность — Honey Buds, для которого есть карточка BSS Tools."
+    },
+    {
+      "id": "combo.journals",
+      "scope": "source_audit",
+      "version": "2026-12-28",
+      "checked_on": "2026-12-28",
+      "status": "verified",
+      "sources": [
+        "combos",
+        "changes"
+      ],
+      "note": "в двух журналах 25 декабря совпали все 14 названий изменённых комбо после унификации апострофов."
+    },
+    {
+      "id": "combo.activity",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "combos",
+        "wiki_combos"
+      ],
+      "note": "бонус связан с активной схемой. при разрыве фиксировать открытие отдельно от активности и получения разовой награды."
+    },
+    {
+      "id": "combo.intersection",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "wiki_combos",
+        "combos"
+      ],
+      "note": "у одной пчелы допускается одно активное комбо. пересекающиеся варианты требуют выбора."
+    },
+    {
+      "id": "combo.tie_break",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "unknown",
+      "sources": [
+        "combos",
+        "wiki_combos"
+      ],
+      "note": "автоматический приоритет игры при пересечении и сложение эффектов одинаковых копий требуют проверки."
+    },
+    {
+      "id": "combo.orientation",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "rock",
+        "gum",
+        "quick",
+        "combos"
+      ],
+      "note": "подбор по умолчанию использует перенос с сохранением порядка. разрешения на поворот или отражение не найдены."
+    },
+    {
+      "id": "combo.bubblegum_grenades",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "gum",
+        "beesmas",
+        "wiki_combos"
+      ],
+      "note": "в составе Bubble, Stubborn, Gummy и Demo. обязательная Gifted — Stubborn. перечисление видов не задаёт координаты."
+    },
+    {
+      "id": "combo.swap",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "swap",
+        "combos"
+      ],
+      "note": "обмениваются две занятые соты. свойства пчелы, включая уровень и Beequip, следуют за экземпляром. отдельно проверить мутацию на паре до и после."
+    },
+    {
+      "id": "combo.swapper_cost",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "unknown",
+      "sources": [
+        "swap"
+      ],
+      "note": "нужен контрольный пример с остатком предметов до обмена, после обмена и после возврата. не считать реальный расход проверенным по описанию."
+    },
+    {
+      "id": "hive.slots",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "slots",
+        "bees"
+      ],
+      "note": "базовый предел — 50 обычных занятых сот. дополнительные временные пчёлы не увеличивают число ячеек."
+    },
+    {
+      "id": "hive.gifted",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "gifted",
+        "mutations"
+      ],
+      "note": "одинаковый вид Gifted учитывается один раз в бонусах улья. экземпляры остаются отдельными."
+    },
+    {
+      "id": "hive.abilities",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "tokens",
+        "beequips"
+      ],
+      "note": "учитывать способности пчелы и её Beequip. наличие источника способности не измеряет реальное время действия эффекта."
+    },
+    {
+      "id": "hive.build_priority",
+      "scope": "community",
+      "version": "2026-12-28",
+      "checked_on": "2026-12-28",
+      "status": "unknown",
+      "sources": [
+        "amulets",
+        "beequips"
+      ],
+      "note": "приоритеты для цветов и экипировки — рекомендации авторов. универсальные веса не установлены."
+    },
+    {
+      "id": "field.pine_tree",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "fields"
+      ],
+      "note": "Pine Tree Forest — смешанное поле с преобладанием синего. в справочнике указан порог 15 пчёл. доля цветов не равна фактической доле собранной пыльцы."
+    },
+    {
+      "id": "quest.panda",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "panda",
+        "quests"
+      ],
+      "note": "для Panda Bear указан доступ от пяти пчёл. последующие цепочки имеют собственные условия."
+    },
+    {
+      "id": "rune.match",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "anomaly",
+        "rune",
+        "anomaly_guide"
+      ],
+      "note": "для запуска через руну в Sunflower, Bamboo или Rose Field проверять совпадение формы с активным комбо."
+    },
+    {
+      "id": "rune.kinds",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "rune",
+        "anomaly"
+      ],
+      "note": "различать случайные и постоянные руны. для постоянных указаны Bamboo — Cadet, Sunflower — Hotshot, Rose — Ace. для случайных описан доступ без значка."
+    },
+    {
+      "id": "rune.timing",
+      "scope": "ptr",
+      "version": "ptr-dec-2026",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "anomaly_guide"
+      ],
+      "note": "30 минут ожидания взяты из тестового наблюдения. таймер основного сервера из этого значения не выводить."
+    },
+    {
+      "id": "rune.onett",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "disputed",
+      "sources": [
+        "anomaly",
+        "quest_log"
+      ],
+      "note": "для задания Onett есть указание на постоянные руны или Rune Shards, но в другом описании упомянуты появляющиеся на полях руны без уточнения типа. автоматическое зачисление исключить до проверки счётчика."
+    },
+    {
+      "id": "amulet.families",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "amulets",
+        "star"
+      ],
+      "note": "сопоставлять Moon, King Beetle, Ant, Shell, Stick Bug, Cog и ступени Star с учётом семейства и ступени."
+    },
+    {
+      "id": "amulet.ssa",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "star",
+        "amulets"
+      ],
+      "note": "у Supreme Star возможны одна или две пассивки. обрезанная строка не доказывает отсутствия второй."
+    },
+    {
+      "id": "amulet.king_blue",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "beesmas",
+        "king",
+        "amulets"
+      ],
+      "note": "в декабрьской сводке описано +1 Max Blue Boost Stacks для King Beetle. старые справочники предшествуют выпуску. хранить единицу предела стаков, исключить из решающей оценки до проверки. аналоги других цветов не выводить."
+    },
+    {
+      "id": "combo.name_collision",
+      "scope": "source_audit",
+      "version": "2026-12-28",
+      "checked_on": "2026-12-28",
+      "status": "verified",
+      "sources": [
+        "quick",
+        "hustle",
+        "combos",
+        "wiki_combos"
+      ],
+      "note": "у Quick Converters в карточках Brave, Diamond, Honey и ×1,1 Convert Rate. у Hive Hustle — Honey, Festive, Basic и ×1,2 Convert Rate at Hive. это разные записи в каталогах."
+    },
+    {
+      "id": "dec25.courage",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "combos",
+        "changes"
+      ],
+      "note": "Courage — вместо +5 к атаке Brave Bee указано +4."
+    },
+    {
+      "id": "dec25.the-synthesizers",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "combos",
+        "changes"
+      ],
+      "note": "The Synthesizers — бонус длительности Melody повышен с 10 до 20%."
+    },
+    {
+      "id": "dec25.yellow-magic-orchestra",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "combos",
+        "changes"
+      ],
+      "note": "Yellow Magic Orchestra — при Melody для Honey From Tokens указано +25% вместо +10%."
+    },
+    {
+      "id": "dec25.sprout-slayers",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "combos",
+        "changes"
+      ],
+      "note": "Sprout Slayers — к удвоенному урону по росткам добавлено +10% Bee Gather Pollen."
+    },
+    {
+      "id": "dec25.frogs-farewell",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "combos",
+        "changes"
+      ],
+      "note": "Frog's Farewell — у Gifted Frogs указан шанс 5% на Inspire при исчезновении."
+    },
+    {
+      "id": "dec25.hyper-pop",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "disputed",
+      "sources": [
+        "combos",
+        "changes",
+        "wiki_combos"
+      ],
+      "note": "Hyper Pop — два пузыря и мутация Energy совпадают. BSSMeta указывает +10% Bubble Pollen, BSS Tools и вики — +20% при Melody. отложить величину и условие."
+    },
+    {
+      "id": "dec25.unexpected-surprise",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "combos",
+        "changes"
+      ],
+      "note": "Unexpected Surprise — ёмкость +20% вместо +25%, добавлены требование Critical Chance и шанс 0,5% на Inspire от бомб."
+    },
+    {
+      "id": "dec25.fleeting-marks",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "combos",
+        "changes",
+        "wiki_combos"
+      ],
+      "note": "Fleeting Marks — для всех четырёх указаны Gifted и Movespeed. текущие карточки дают +2 к пределам обоих типов меток. проверить порядок позиций."
+    },
+    {
+      "id": "dec25.rock-star",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "disputed",
+      "sources": [
+        "combos",
+        "changes",
+        "rock",
+        "wiki_combos"
+      ],
+      "note": "Rock Star — BSS Tools и BSSMeta дают 2 Music, Buoyant, Spicy и Vector, все Gifted с Critical Chance. в таблице вики 3 Music без Buoyant. нужна карточка из игры."
+    },
+    {
+      "id": "dec25.buzzble-buddies",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "combos",
+        "changes"
+      ],
+      "note": "Buzzble Buddies — изменена форма. в карточке две смещённые колонки по две соты."
+    },
+    {
+      "id": "dec25.detonation-marks",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "combos",
+        "changes"
+      ],
+      "note": "Detonation Marks — изменена форма. верхняя сота у правой колонки, в отличие от трёх остальных зигзагов. проверить ориентацию отдельно."
+    },
+    {
+      "id": "dec25.hot-potato",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "combos",
+        "changes"
+      ],
+      "note": "Hot Potato — две смещённые колонки. BSS Tools дополнительно указывает ограничение до 10 Fire Bees, которого нет в краткой карточке BSSMeta. проверить отдельно."
+    },
+    {
+      "id": "dec25.bounce-brigade",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "combos",
+        "changes"
+      ],
+      "note": "Bounce Brigade — новая схема в две смещённые колонки. не переносить старую ромбовидную раскладку."
+    },
+    {
+      "id": "dec25.hive-hustle",
+      "scope": "live",
+      "version": "beesmas-2026.12.25",
+      "checked_on": "2026-12-28",
+      "status": "reported",
+      "sources": [
+        "combos",
+        "changes",
+        "quick",
+        "hustle",
+        "wiki_combos"
+      ],
+      "note": "Hive Hustle — журнал сообщает о переименовании. Quick Converters также существует отдельно. искать по обоим именам, не объединять идентификаторы."
+    }
+  ]
+}
