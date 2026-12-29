@@ -69,9 +69,8 @@ class Store:
         if self.DB.execute("SELECT 1 FROM catalogs WHERE version=?", (catalog.version,)).fetchone():
             if self.catalog(catalog.version) != catalog:
                 raise CatalogError(f"Version {catalog.version} already exists with different data.")
-        profile = self.PROFILE.model_copy(update={"catalog_version": catalog.version})
         self._check_draft(catalog)
-        return Profile.model_validate(profile, context=catalog)
+        return self.PROFILE.for_catalog(catalog)
 
     def apply_catalog(self, package, expected):
         if expected != (self.ID, self.VERSION):
