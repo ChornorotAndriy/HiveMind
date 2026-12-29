@@ -43,7 +43,7 @@ def edit_pair(window):
         compare(data)
         if pair and pair.current == data.current and pair.proposed == data.proposed and pair.family == data.family:
             data.equipped = pair.equipped
-        window.change("Compared amulets", amulets=data)
+        window.change(amulets=data)
     dialog.actions("Compare", save)
     dialog.exec()
 
@@ -107,7 +107,7 @@ def render_amulets(window, parent):
         bottom.addWidget(role)
         def equip():
             data = pair.model_copy(update={"equipped": role.currentText()})
-            window.change("Confirmed equipped amulet", amulets=data)
+            window.change(amulets=data)
         bottom.addWidget(Button("I Equipped This Amulet", equip))
         bottom.addStretch()
         if pair.equipped:

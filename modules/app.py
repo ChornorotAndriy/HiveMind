@@ -19,7 +19,7 @@ from .models import Goal, Profile
 from .quests import render_quests
 from .stats import render_stats
 from .storage import Store
-from .widgets import Button, Dialog, app_style, choice, form, label, layout, message, pick_file, row, scroll
+from .widgets import Button, Dialog, app_style, choice, form, label, layout, message, pick_file, row
 
 
 PAGES = ("Hive Analyzer", "Smart Quest Assistant", "Hive Combo Helper", "Amulet Analyzer", "Stats")
@@ -65,9 +65,9 @@ class Window(QWidget):
         self.STORE.load(key)
         self.reset()
 
-    def change(self, action, discard=False, **changes):
+    def change(self, *, discard=False, **changes):
         profile = self.STORE.PROFILE.model_copy(update=changes)
-        self.STORE.save(profile, action, discard=discard)
+        self.STORE.save(profile, discard=discard)
         self.render()
 
     def refresh_highlights(self, hive):
@@ -81,7 +81,7 @@ class Window(QWidget):
             self.COMBO_POSITIONS = options[0].positions if options else None
         self.HIGHLIGHTS = list(self.COMBO_POSITIONS or ())
 
-    def save_hive(self, updated, action, discard=False):
+    def save_hive(self, updated, *, discard=False):
         profile = self.STORE.PROFILE
         combos = profile.checked_combos(updated, self.STORE.CATALOG)
         warnings = []
@@ -99,7 +99,7 @@ class Window(QWidget):
             self.render()
             return False
         self.refresh_highlights(updated)
-        self.change(action, discard=discard, hive=updated, combos=combos)
+        self.change(discard=discard, hive=updated, combos=combos)
         return True
 
     def render(self):
@@ -123,9 +123,7 @@ class Window(QWidget):
                 title += f"     {sum(q.active for q in profile.quests)}"
             sidebar.addWidget(Button(title, lambda p=i: self.open_page(p), self.PAGE == i, True))
         sidebar.addStretch()
-        for title, callback in (("History", self.history), ("Backup", self.backup), ("Settings", self.settings)):
-            sidebar.addWidget(Button(title, callback, nav=True))
-
+        sidebar.addWidget(Button("Settings", self.settings, nav=True))
         main = layout(margin=22, gap=14)
         body.addLayout(main, 1)
         header = row(main)
@@ -139,13 +137,12 @@ class Window(QWidget):
         profiles.setFixedWidth(163)
         profiles.activated.connect(lambda i: self.switch_profile(profiles.itemData(i)))
         goal = choice(get_args(Goal), profile.goal)
-        goal.activated.connect(lambda: self.change("Changed goal", goal=goal.currentText()))
+        goal.activated.connect(lambda: self.change(goal=goal.currentText()))
         for title, item in (("Profile", profiles), ("Goal", goal)):
             bar.addWidget(label(title, "muted"))
             bar.addWidget(item)
             bar.addSpacing(7)
         bar.addStretch()
-        bar.addWidget(label(f"Data   {self.STORE.CATALOG.version}", "muted", True))
         section = layout(gap=14)
         main.addLayout(section, 1)
         (render_hive, render_quests, render_combo, render_amulets, render_stats)[self.PAGE](self, section)
@@ -193,49 +190,8 @@ class Window(QWidget):
 
         dialog.BOX.addWidget(Button("New Profile", create))
         def save():
-            self.change("Updated settings", name=name.text(), swappers=None if stock.value() == -1 else stock.value())
+            self.change(name=name.text(), swappers=None if stock.value() == -1 else stock.value())
         dialog.actions("Save Settings", save)
-        dialog.exec()
-
-    def history(self):
-        dialog = Dialog(self, "History", 550)
-        records = scroll(dialog.BOX)
-        for version, created, action, catalog in self.STORE.history():
-            records.addWidget(label(f"v{version}     {created} UTC     Data {catalog}\n{action}", "", True))
-        records.addStretch()
-        if self.STORE.previous() is not None:
-            def undo():
-                self.STORE.undo()
-                self.reset()
-            dialog.actions("Undo Last Change", undo)
-        dialog.resize(550, 440)
-        dialog.exec()
-
-    def backup(self):
-        dialog = Dialog(self, "Backup")
-        dialog.BOX.addWidget(label("Export the saved profile. Import creates a separate profile and keeps the current one.", "muted", True))
-        def transfer(saving):
-            title = "Export Profile" if saving else "Import Profile"
-            selected = pick_file(dialog, title, "Profile (*.json)", saving)
-            if not selected:
-                return
-            path = Path(selected)
-            try:
-                if saving:
-                    self.STORE.export_file(path)
-                else:
-                    if not message(dialog, title, f"Create a profile from {path.name}?", "Import"):
-                        return
-                    self.STORE.import_file(path)
-                    self.reset()
-            except (OSError, ValueError) as error:
-                message(dialog, title, explain(error))
-                return
-            dialog.accept()
-            if saving:
-                message(self, title, "Profile exported.")
-        dialog.BOX.addWidget(Button("Export JSON", lambda: transfer(True)))
-        dialog.BOX.addWidget(Button("Import JSON", lambda: transfer(False)))
         dialog.exec()
 
     def pick_image(self):
