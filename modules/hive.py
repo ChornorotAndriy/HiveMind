@@ -2,11 +2,12 @@ from math import ceil
 
 from PySide6.QtCore import Qt, QPointF, QRectF, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF
-from PySide6.QtWidgets import QCheckBox, QGraphicsView, QGraphicsScene, QLineEdit, QSpinBox, QComboBox
+from PySide6.QtWidgets import QCheckBox, QGraphicsView, QGraphicsScene, QLineEdit, QSpinBox, QComboBox, QListWidget
 
-from .analysis import overview, swap_plan
+from .analysis import hive_type, overview, sources, swap_plan
+from .matches import scan
 from .models import BUNDLED, Bee, Cell
-from .widgets import Button, Dialog, choice, form, label, layout, message, mix, panel, picture, portrait, row, scroll
+from .widgets import Button, Dialog, choice, form, label, layout, message, mix, panel, picture, portrait, row
 
 
 class HiveMap(QGraphicsView):
@@ -14,7 +15,7 @@ class HiveMap(QGraphicsView):
     edit = Signal(int)
     swap = Signal(int, int)
 
-    def __init__(self, hive, levels, selected, highlights=(), catalog=BUNDLED):
+    def __init__(self, hive, levels, selected, highlights=(), catalog=BUNDLED, active=()):
         super().__init__()
         self.setScene(QGraphicsScene(self))
         self.setSceneRect(0, 0, 1, 1)
@@ -27,6 +28,7 @@ class HiveMap(QGraphicsView):
         self.LEVELS = levels
         self.SELECTED = selected
         self.HIGHLIGHTS = highlights
+        self.ACTIVE = active
         self.START = self.HOVER = self.LAST = None
         self.FADE = QVariantAnimation(self)
         self.FADE.setDuration(120)
@@ -63,7 +65,11 @@ class HiveMap(QGraphicsView):
             painter.setBrush(mix(bg, "#371719", value))
             painter.setPen(QPen(mix(edge, "#dc2626", value), 1.45 if i == self.SELECTED else 1))
             painter.drawPolygon(poly)
-            font = QFont("Segoe UI")
+            if i in self.ACTIVE:
+                painter.setPen(QPen(QColor("#e4e4e7"), 1))
+                center = rect.center()
+                painter.drawPolygon(QPolygonF([center + (p - center) * .87 for p in poly]))
+            font = self.font()
             font.setPixelSize(max(10, min(16, int(w * .22))))
             painter.setFont(font)
             painter.setPen(QColor("#9898a1"))
@@ -86,7 +92,7 @@ class HiveMap(QGraphicsView):
             if cell.fixed:
                 painter.drawText(rect.adjusted(0, -1, -w * .21, 0), Qt.AlignRight | Qt.AlignTop, "◆")
             if self.LEVELS:
-                font.setWeight(QFont.DemiBold)
+                font.setWeight(QFont.Medium)
                 painter.setFont(font)
                 area = rect.adjusted(0, 0, -w * .22, -h * .02)
                 flag = Qt.AlignRight | Qt.AlignBottom
@@ -217,6 +223,8 @@ def bee_details(parent, bee):
         grid.addRow("Requires Gifted", label(traits.gifted_ability))
     if traits.beequip:
         grid.addRow(traits.beequip.item, label(", ".join(traits.beequip.abilities), wrap=True))
+        if traits.beequip.replaces and bee.beequip.casefold() == "unknown":
+            grid.addRow("Check Beequip", label(f"{traits.beequip.replaces} depends on equipment.", wrap=True))
     status = {True: "Gifted", False: "Standard", None: "Gifted unknown"}[bee.gifted]
     dialog.BOX.addWidget(label(f"Gifted hive bonus   ·   {status}", "heading"))
     for bonus in traits.gifted_bonus:
@@ -226,20 +234,80 @@ def bee_details(parent, bee):
 
 
 def show_report(parent, hive):
-    dialog = Dialog(parent, "Hive summary", 470)
-    box = scroll(dialog.BOX)
-    for key, value in overview(hive, parent.STORE.CATALOG).items():
-        if isinstance(value, dict):
-            box.addWidget(label(key, "heading"))
-            if not value:
-                box.addWidget(label("None recorded", "muted"))
-            for name, count in value.most_common():
-                text = name if key == "Gifted hive bonuses" else f"{name}   {count}"
-                box.addWidget(label(text, "muted", True))
+    profile, catalog = parent.STORE.PROFILE, parent.STORE.CATALOG
+    groups = sources(hive, catalog)
+    stats = overview(hive, catalog, groups)
+    dialog = Dialog(parent, "Hive summary", 570)
+    dialog.BOX.addWidget(label(hive_type(stats), "heading", True))
+    for fields in (("Bees", "Gifted", "Unique Gifted", "Not visible"), ("Avg. level", "Known levels")):
+        dialog.BOX.addWidget(label("     ·     ".join(f"{k}   {stats[k]}" for k in fields), "muted", True))
+
+    results = scan(hive, catalog)
+    for key, items in results.items():
+        active = profile.combos[key].active if key in profile.combos else []
+        for n, item in enumerate(items, 1):
+            if item.status == "No match":
+                continue
+            status = "Active" if item.positions in active else item.status
+            name = catalog.combos[key].name + (f" · Layout {n}" if len(items) > 1 else "")
+            groups.setdefault("Combo layouts", {})[f"{name}   ·   {status}"] = item.positions
+    groups.setdefault("Combo layouts", {})
+    abilities = set()
+    for traits in catalog.traits.values():
+        abilities.update(traits.abilities)
+        if traits.gifted_ability:
+            abilities.add(traits.gifted_ability)
+        if traits.beequip:
+            abilities.update(traits.beequip.abilities)
+    groups["No recorded sources"] = {name: [] for name in sorted(abilities - groups["Ability sources"].keys())}
+    section = choice(groups, "Species")
+    dialog.BOX.addWidget(section)
+    hint = label("", "muted", True)
+    dialog.BOX.addWidget(hint)
+    entries = QListWidget()
+    entries.setSpacing(2)
+    dialog.BOX.addWidget(entries, 1)
+    rules = {
+        "Unknown details": "Check these cells to improve the report. One bee may have several unknown properties.",
+        "Ability sources": "Counted once per source bee. Buff uptime cannot be inferred from a snapshot.",
+        "No recorded sources": "No confirmed bee provides these abilities. Check unknown details before making changes.",
+        "Passive sources": "Each bee with the listed passive counts as one source.",
+        "Gifted hive bonuses": "Each confirmed Gifted species contributes its bonus once, even with duplicate bees.",
+        "Levels": "Only known levels contribute to the average.",
+        "Combo layouts": "Only confirmed layouts count as active. Review shared bees in Hive Combo Helper."
+    }
+
+    def refresh():
+        group = section.currentText()
+        rule = rules.get(group, "Each occupied cell counts once. Select a row to highlight its bees.")
+        entries.clear()
+        for name, positions in sorted(groups[group].items(), key=lambda pair: -len(pair[1])):
+            count = "" if not positions or group in ("Gifted hive bonuses", "Combo layouts") else f"    ·    {len(positions)}"
+            entries.addItem(name + count)
+            entries.item(entries.count() - 1).setData(Qt.UserRole, list(positions))
+        if entries.count():
+            entries.setCurrentRow(0)
         else:
-            box.addWidget(label(f"{key}   {value}"))
-    box.addStretch()
-    dialog.resize(470, 510)
+            rule = "None recorded. " + rule
+        hint.setText(rule)
+        show.setEnabled(bool(entries.count()) and group != "No recorded sources")
+
+    def highlight():
+        positions = entries.currentItem().data(Qt.UserRole)
+        if not positions:
+            return
+        parent.INDEX = positions[0]
+        parent.HIGHLIGHTS = positions
+        parent.COMBO_POSITIONS = None
+        dialog.accept()
+        parent.render()
+
+    show = Button("Show in Hive", highlight, True)
+    dialog.BOX.addWidget(show)
+    entries.itemDoubleClicked.connect(highlight)
+    section.currentIndexChanged.connect(refresh)
+    refresh()
+    dialog.resize(630, 540)
     dialog.exec()
 
 
@@ -260,7 +328,8 @@ def render_hive(window, parent):
     stats = overview(hive, catalog)
     board.addWidget(label("     ".join(f"{k}   {stats[k]}" for k in ("Bees", "Gifted", "Avg. level")), "muted"))
     window.INDEX = min(window.INDEX, len(hive.cells) - 1)
-    canvas = HiveMap(hive, profile.levels, window.INDEX, window.HIGHLIGHTS, catalog)
+    active = {i for state in profile.combos.values() for positions in state.active for i in positions}
+    canvas = HiveMap(hive, profile.levels, window.INDEX, window.HIGHLIGHTS, catalog, active)
     board.addWidget(canvas, 1)
     legend = row(board, 7)
     legend.addWidget(label("★  Gifted   ", "muted"))
@@ -269,6 +338,8 @@ def render_hive(window, parent):
     mark.setStyleSheet("background:#381012; border:1px solid #dc2626;")
     legend.addWidget(mark)
     legend.addWidget(label("Selected", "muted"))
+    if active:
+        legend.addWidget(label("⬡ Active", "muted"))
     legend.addStretch()
     levels = QCheckBox("Levels")
     levels.setChecked(profile.levels)

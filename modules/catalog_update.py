@@ -3,7 +3,6 @@ from concurrent.futures import CancelledError
 
 from .analysis import overview, placement, range_warnings
 from .catalog import CatalogError, Package
-from .models import Profile
 
 
 def display(value):
@@ -55,6 +54,7 @@ def impact(profile, catalog, cancelled=None):
             matches.append(combo.name)
     return {
         "Possible matches": dict.fromkeys(matches, True),
+        "Confirmed layouts": {catalog.combos[k].name: len(s.active) for k, s in profile.combos.items() if s.active},
         "Ability sources": dict(stats["Ability sources"]),
         "Passive sources": dict(stats["Passive sources"]),
         "Gifted bonuses": dict(stats["Gifted hive bonuses"]),
@@ -66,13 +66,12 @@ def preview_update(profile, current, raw, cancelled=None):
     package = Package.from_json(raw)
     if current.version == package.version:
         raise CatalogError("Choose a different catalog version.")
-    candidate = profile.model_copy(update={"catalog_version": package.version})
-    Profile.model_validate(candidate, context=package)
+    candidate = profile.for_catalog(package)
     before = json.loads(current.to_json())
     after = json.loads(package.to_json())
     del before["version"], after["version"]
     edits = list(differences(before, after))
     old = impact(profile, current, cancelled)
-    new = impact(profile, package, cancelled)
+    new = impact(candidate, package, cancelled)
     effects = list(differences(old, new))
     return package, edits, effects

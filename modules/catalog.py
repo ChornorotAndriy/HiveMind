@@ -95,10 +95,12 @@ class Traits(Entry):
         names = self.abilities.copy()
         if bee.gifted and self.gifted_ability:
             names.append(self.gifted_ability)
-        if self.beequip and self.beequip.item.casefold() == bee.beequip.casefold():
-            if self.beequip.replaces:
+        if self.beequip:
+            equipped = self.beequip.item.casefold() == bee.beequip.casefold()
+            if self.beequip.replaces and (equipped or bee.beequip.casefold() == "unknown"):
                 names.remove(self.beequip.replaces)
-            names.extend(self.beequip.abilities)
+            if equipped:
+                names.extend(self.beequip.abilities)
         return names
 
 

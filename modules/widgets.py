@@ -1,13 +1,13 @@
 from functools import lru_cache
 
 from PySide6.QtCore import Qt, QVariantAnimation, QLocale
-from PySide6.QtGui import QColor, QPixmap, QPainter, QPen
+from PySide6.QtGui import QColor, QFontDatabase, QFontMetricsF, QPixmap, QPainter, QPainterPath
 from PySide6.QtWidgets import (
     QComboBox, QDialog, QFormLayout, QFrame, QHBoxLayout, QLabel, QPushButton,
     QScrollArea, QVBoxLayout, QWidget, QFileDialog
 )
 
-from .models import BUNDLED, IMAGES
+from .models import BUNDLED, IMAGES, LOCAL_ASSETS
 
 
 STYLE = """
@@ -42,6 +42,18 @@ QScrollBar:vertical { background: #101014; width: 9px; }
 QScrollBar::handle:vertical { background: #38383f; min-height: 30px; }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
 QToolTip { background: #18181c; color: #ebebee; border: 1px solid #38383e; padding: 4px; }
+"""
+
+
+@lru_cache
+def app_style():
+    folder = LOCAL_ASSETS / "fonts"
+    if QFontDatabase.addApplicationFont(str(folder / "GTWalsheimPro-Regular.ttf")) < 0:
+        return STYLE
+    QFontDatabase.addApplicationFont(str(folder / "GTWalsheimPro-Medium.ttf"))
+    return STYLE + """
+QWidget { font: 15px "GT Walsheim Pro", "Segoe UI"; }
+QLabel#title, QLabel#brand, QLabel#heading { font-weight: 500; }
 """
 
 
@@ -170,9 +182,14 @@ class Button(QPushButton):
         painter.setBrush(bg)
         painter.drawRect(self.rect().adjusted(0, 0, -1, -1))
         ink = "#a1a1aa" if self.NAV and not self.ACTIVE and not self.HOVER else "#ebebee"
-        painter.setPen(QPen(QColor(ink if self.isEnabled() else "#777780")))
-        align = Qt.AlignVCenter | Qt.AlignLeft if self.NAV else Qt.AlignCenter
-        painter.drawText(self.rect().adjusted(12, 0, -12, 0), align, self.text())
+        font = self.font()
+        metrics = QFontMetricsF(font)
+        x = 12 if self.NAV else (self.width() - metrics.horizontalAdvance(self.text())) / 2
+        y = (self.height() + metrics.ascent() - metrics.descent()) / 2
+        path = QPainterPath()
+        path.addText(x, y, font, self.text())
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.fillPath(path, QColor(ink if self.isEnabled() else "#777780"))
         painter.end()
 
     def sizeHint(self):

@@ -3,7 +3,7 @@ from collections import Counter
 from datetime import datetime, timedelta
 from decimal import Decimal
 
-from .catalog import axial
+from .matches import layouts
 from .models import BUNDLED
 
 
@@ -60,56 +60,76 @@ def honey_stats(entries, period, now=None):
     return total, minutes, total * 60 / minutes if minutes else None, points
 
 
-def overview(hive, catalog=BUNDLED):
+def sources(hive, catalog=BUNDLED):
+    groups = {key: {} for key in ("Colors", "Rarity", "Species", "Levels", "Gifted status",
+                                  "Ability sources", "Passive sources", "Gifted hive bonuses", "Unknown details")}
+
+    def add(group, key):
+        groups[group].setdefault(key, []).append(i)
+
+    for i, cell in enumerate(hive.cells):
+        bee = cell.bee
+        if cell.state == "Not visible":
+            add("Unknown details", "Not visible")
+        if not bee:
+            continue
+        data, traits = catalog.bees[bee.species], catalog.traits[bee.species]
+        add("Colors", data.color)
+        add("Rarity", data.rarity)
+        add("Species", data.name)
+        add("Levels", str(bee.level or "Unknown"))
+        add("Gifted status", {True: "Gifted", False: "Standard", None: "Unknown"}[bee.gifted])
+        for name, value in (("Level", bee.level), ("Gifted", bee.gifted),
+                            ("Mutation", bee.mutation), ("Beequip", bee.beequip)):
+            if value is None or str(value).casefold() == "unknown":
+                add("Unknown details", name)
+        for name in traits.abilities_for(bee):
+            add("Ability sources", name)
+        for name in traits.passives:
+            add("Passive sources", name)
+        if bee.gifted:
+            for bonus in traits.gifted_bonus:
+                add("Gifted hive bonuses", f"{data.name} · {bonus.display()}")
+    return groups
+
+
+def overview(hive, catalog=BUNDLED, groups=None):
+    groups = groups if groups is not None else sources(hive, catalog)
     bees = [cell.bee for cell in hive.cells if cell.bee]
     gifted = [b.species for b in bees if b.gifted]
     levels = [b.level for b in bees if b.level is not None]
-    return {
+    stats = {
         "Bees": len(bees),
         "Gifted": len(gifted),
         "Avg. level": f"{sum(levels) / len(levels):.1f}" if levels else "—",
         "Known levels": f"{len(levels)} / {len(bees)}",
         "Unique Gifted": len(set(gifted)),
-        "Not visible": sum(c.state == "Not visible" for c in hive.cells),
-        "Colors": Counter(catalog.bees[b.species].color for b in bees),
-        "Rarity": Counter(catalog.bees[b.species].rarity for b in bees),
-        "Species": Counter(catalog.bees[b.species].name for b in bees),
-        "Ability sources": Counter(name for b in bees for name in catalog.traits[b.species].abilities_for(b)),
-        "Passive sources": Counter(name for b in bees for name in catalog.traits[b.species].passives),
-        "Gifted hive bonuses": Counter(f"{catalog.bees[key].name} · {bonus.display()}"
-                                       for key in dict.fromkeys(gifted) for bonus in catalog.traits[key].gifted_bonus)
+        "Not visible": sum(c.state == "Not visible" for c in hive.cells)
     }
+    for group, values in groups.items():
+        stats[group] = Counter({name: 1 if group == "Gifted hive bonuses" else len(items)
+                                for name, items in values.items()})
+    return stats
+
+
+def hive_type(stats):
+    total = stats["Bees"] + stats["Not visible"]
+    if not stats["Bees"]:
+        return "Hive type unknown · add bees to estimate the color balance."
+    for color in ("Blue", "Red"):
+        count = stats["Colors"][color]
+        if count * 2 > total:
+            return f"Likely {color} · {count} of {total} occupied or hidden cells are {color.lower()}."
+    if stats["Not visible"] or not stats["Colors"]["Blue"] or not stats["Colors"]["Red"]:
+        return "Uncertain · no confirmed red or blue majority. Colorless bees alone cannot identify a white build."
+    return "Possibly mixed · both colors are present, with no red or blue majority."
 
 
 def placement(hive, combo):
-    positions = {axial(i): i for i in range(len(hive.cells))}
-    best, score = [], -1
-    for q, r in positions:
-        pattern = [(q + c.q, r + c.r) for c in combo.cells]
-        if not all(pos in positions for pos in pattern):
-            continue
-        candidate = []
-        for req, pos in zip(combo.cells, pattern):
-            i = positions[pos]
-            cell = hive.cells[i]
-            bee = cell.bee
-            if cell.state == "Locked":
-                break
-            if not bee or bee.species != req.bee:
-                reason = "Not visible" if cell.state == "Not visible" else "Missing bee"
-            elif req.gifted and not bee.gifted:
-                reason = "Gifted unknown" if bee.gifted is None else "Needs Gifted"
-            elif combo.mutation and bee.mutation != combo.mutation:
-                reason = "Mutation unknown" if bee.mutation == "Unknown" else "Check mutation"
-            else:
-                reason = "Matches"
-            candidate.append((i, reason))
-        else:
-            value = sum(3 if why == "Matches" else 0 if why in ("Not visible", "Missing bee") else 1
-                        for i, why in candidate)
-            if value > score:
-                best, score = candidate, value
-    return best
+    options = layouts(hive, combo)
+    if not options:
+        return []
+    return list(zip(options[0].positions, options[0].reasons))
 
 
 def swap_plan(before, after):

@@ -6,18 +6,20 @@ from typing import get_args
 
 from pydantic import ValidationError
 from PySide6.QtCore import Qt, QLocale
-from PySide6.QtGui import QImageReader, QKeySequence, QPixmap, QShortcut
+from PySide6.QtGui import QFont, QImageReader, QKeySequence, QPixmap, QShortcut
 from PySide6.QtWidgets import QApplication, QFrame, QLineEdit, QSpinBox, QWidget, QComboBox
 
 from .analysis import placement
 from .amulets import render_amulets
 from .hive import render_hive
 from .catalog_dialog import game_data
-from .models import Goal, Priority, Profile
-from .quests import render_combo, render_quests
+from .combos import render_combo
+from .matches import layouts
+from .models import Goal, Profile
+from .quests import render_quests
 from .stats import render_stats
 from .storage import Store
-from .widgets import STYLE, Button, Dialog, choice, form, label, layout, message, pick_file, row, scroll
+from .widgets import Button, Dialog, app_style, choice, form, label, layout, message, pick_file, row, scroll
 
 
 PAGES = ("Hive Analyzer", "Smart Quest Assistant", "Hive Combo Helper", "Amulet Analyzer", "Stats")
@@ -42,6 +44,7 @@ class Window(QWidget):
         self.PAGE = self.INDEX = 0
         combos = self.STORE.CATALOG.combos
         self.COMBO = "bubblegum-grenades" if "bubblegum-grenades" in combos else next(iter(combos))
+        self.COMBO_POSITIONS = None
         self.QUEST_LINK = None
         self.HIGHLIGHTS = []
         self.PERIOD = "Today"
@@ -67,8 +70,20 @@ class Window(QWidget):
         self.STORE.save(profile, action, discard=discard)
         self.render()
 
+    def refresh_highlights(self, hive):
+        if not self.HIGHLIGHTS:
+            return
+        if self.COMBO_POSITIONS is None:
+            self.HIGHLIGHTS = []
+            return
+        options = layouts(hive, self.STORE.CATALOG.combos[self.COMBO])
+        if not any(p.positions == self.COMBO_POSITIONS for p in options):
+            self.COMBO_POSITIONS = options[0].positions if options else None
+        self.HIGHLIGHTS = list(self.COMBO_POSITIONS or ())
+
     def save_hive(self, updated, action, discard=False):
         profile = self.STORE.PROFILE
+        combos = profile.checked_combos(updated, self.STORE.CATALOG)
         warnings = []
         for quest in profile.quests:
             for goal in quest.goals:
@@ -83,9 +98,8 @@ class Window(QWidget):
                                     "\n".join(warnings), "Save Anyway"):
             self.render()
             return False
-        if self.HIGHLIGHTS:
-            self.HIGHLIGHTS = [pos for pos, _ in placement(updated, self.STORE.CATALOG.combos[self.COMBO])]
-        self.change(action, discard=discard, hive=updated)
+        self.refresh_highlights(updated)
+        self.change(action, discard=discard, hive=updated, combos=combos)
         return True
 
     def render(self):
@@ -111,7 +125,6 @@ class Window(QWidget):
         sidebar.addStretch()
         for title, callback in (("History", self.history), ("Backup", self.backup), ("Settings", self.settings)):
             sidebar.addWidget(Button(title, callback, nav=True))
-        sidebar.addWidget(label(f"   Local profile   ·   v{self.STORE.VERSION}", "muted"))
 
         main = layout(margin=22, gap=14)
         body.addLayout(main, 1)
@@ -127,9 +140,7 @@ class Window(QWidget):
         profiles.activated.connect(lambda i: self.switch_profile(profiles.itemData(i)))
         goal = choice(get_args(Goal), profile.goal)
         goal.activated.connect(lambda: self.change("Changed goal", goal=goal.currentText()))
-        priority = choice(get_args(Priority), profile.priority)
-        priority.activated.connect(lambda: self.change("Changed priority", priority=priority.currentText()))
-        for title, item in (("Profile", profiles), ("Goal", goal), ("Priority", priority)):
+        for title, item in (("Profile", profiles), ("Goal", goal)):
             bar.addWidget(label(title, "muted"))
             bar.addWidget(item)
             bar.addSpacing(7)
@@ -160,9 +171,10 @@ class Window(QWidget):
                 combos = self.STORE.CATALOG.combos
                 if self.COMBO not in combos:
                     self.COMBO = next(iter(combos))
+                    self.COMBO_POSITIONS = None
                     self.HIGHLIGHTS = []
-                elif self.HIGHLIGHTS:
-                    self.HIGHLIGHTS = [i for i, _ in placement(self.STORE.PROFILE.hive, combos[self.COMBO])]
+                else:
+                    self.refresh_highlights(self.STORE.PROFILE.hive)
                 self.render()
 
         dialog.BOX.addWidget(Button("Game Data", manage_data))
@@ -282,10 +294,15 @@ def explain(error):
 
 def run():
     QLocale.setDefault(QLocale(QLocale.English, QLocale.UnitedStates))
+    if sys.platform == "win32" and os.environ.get("QT_QPA_PLATFORM", "windows") == "windows":
+        os.environ["QT_QPA_PLATFORM"] = "windows:fontengine=freetype"
     app = QApplication(sys.argv)
     app.setApplicationName("HiveMind")
     app.setStyle("Fusion")
-    app.setStyleSheet(STYLE)
+    app.setStyleSheet(app_style())
+    font = app.font()
+    font.setHintingPreference(QFont.PreferNoHinting)
+    app.setFont(font)
     data = Path(os.environ.get("HIVEMIND_HOME", Path(os.environ["LOCALAPPDATA"]) / "HiveMind"))
     try:
         store = Store(data / "profiles.sqlite3")

@@ -7,9 +7,11 @@ from uuid import uuid4
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, model_validator
 
 from .catalog import ROOT, Text, load_catalog
+from .matches import fits
 
 
-IMAGES = (Path(sys.executable).parent if getattr(sys, "frozen", False) else ROOT) / "assets" / "bees"
+LOCAL_ASSETS = (Path(sys.executable).parent if getattr(sys, "frozen", False) else ROOT) / "assets"
+IMAGES = LOCAL_ASSETS / "bees"
 Goal = Literal["Mixed", "Blue", "Red", "White", "Undecided"]
 Priority = Literal["Quests", "Gathering", "Conversion", "Combat"]
 
@@ -121,6 +123,18 @@ class Amulets(Record):
     equipped: Literal["Current", "New"] | None = None
 
 
+class ComboState(Record):
+    discovered: bool | None = None
+    claimed: bool | None = None
+    active: list[tuple[int, ...]] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def check_progress(self):
+        if (self.active or self.claimed) and self.discovered is not True:
+            raise ValueError("Confirm discovery before recording activation or a claimed reward.")
+        return self
+
+
 class Profile(Record):
     schema_version: Literal[1] = 1
     catalog_version: Text = DATA.version
@@ -130,9 +144,24 @@ class Profile(Record):
     swappers: int | None = Field(default=None, ge=0)
     levels: bool = True
     hive: Hive = Field(default_factory=Hive)
+    combos: dict[str, ComboState] = Field(default_factory=dict)
     quests: list[Quest] = Field(default_factory=list)
     entries: list[HoneyEntry] = Field(default_factory=list)
     amulets: Amulets | None = None
+
+    def checked_combos(self, hive, catalog):
+        states = {}
+        for key, state in self.combos.items():
+            if key not in catalog.combos:
+                raise ValueError(f"Tracked combo is missing from the catalog: {key}.")
+            active = [p for p in state.active if fits(hive, catalog.combos[key], p)]
+            states[key] = state.model_copy(update={"active": active})
+        return states
+
+    def for_catalog(self, catalog):
+        updated = self.model_copy(update={"catalog_version": catalog.version,
+                                          "combos": self.checked_combos(self.hive, catalog)})
+        return Profile.model_validate(updated, context=catalog)
 
     @model_validator(mode="after")
     def check_data(self, info: ValidationInfo):
@@ -140,6 +169,16 @@ class Profile(Record):
         if self.catalog_version != catalog.version:
             raise ValueError("Unsupported catalog_version.")
         self.hive.check_catalog(catalog)
+        occupied = set()
+        for key, state in self.combos.items():
+            if key not in catalog.combos:
+                raise ValueError(f"Unknown combo: {key}.")
+            for positions in state.active:
+                if not fits(self.hive, catalog.combos[key], positions):
+                    raise ValueError(f"Active layout does not match the hive: {key}.")
+                if not occupied.isdisjoint(positions):
+                    raise ValueError("A bee cannot be active in two combos.")
+                occupied.update(positions)
         for quest in self.quests:
             for goal in quest.goals:
                 if goal.combo is not None and goal.combo not in catalog.combos:

@@ -1,9 +1,9 @@
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QLineEdit, QComboBox, QFrame
 
-from .analysis import amount, placement, short
+from .analysis import amount, short
 from .models import Objective, Quest
-from .widgets import Button, Dialog, form, label, layout, panel, portrait, row, scroll
+from .widgets import Button, Dialog, form, label, layout, panel, row, scroll
 
 
 def combo_choice(catalog, current=None, optional=False):
@@ -136,7 +136,7 @@ def field_guide(window):
     for anomaly in catalog.season.anomalies:
         box.addWidget(label(f"{catalog.fields[anomaly.field].name}   ·   {anomaly.name}"))
     for rune in catalog.season.runes:
-        badge = f"{rune.badge}+ badge" if rune.badge else "No badge"
+        badge = f"Reported badge · {rune.badge}+" if rune.badge else "No badge listed"
         shape = "Reroll available" if rune.reroll else "Fixed shape"
         box.addWidget(label(f"{rune.type}   ·   {badge}   ·   {shape}", "muted"))
     dialog.resize(710, 520)
@@ -168,66 +168,10 @@ def render_quests(window, parent):
                 def visit(key=(quest.id, n), combo=goal.combo):
                     window.QUEST_LINK = key
                     window.COMBO = combo
+                    window.COMBO_POSITIONS = None
                     window.open_page(2)
                 line.addWidget(Button(catalog.combos[goal.combo].name + "  →", visit))
             if window.QUEST_LINK == (quest.id, n):
                 area = cards.parentWidget().parentWidget().parentWidget()
                 QTimer.singleShot(0, name, lambda a=area, w=name: a.ensureWidgetVisible(w))
-    cards.addStretch()
-
-
-def render_combo(window, parent):
-    catalog = window.STORE.CATALOG
-    profile = window.STORE.PROFILE
-    combo = catalog.combos[window.COMBO]
-    bar = row(parent)
-    picker = combo_choice(catalog, combo.id)
-    picker.setMinimumWidth(290)
-    bar.addWidget(picker)
-    bar.addWidget(label(f"{len(catalog.combos)} combos", "muted"))
-    bar.addStretch()
-    if window.QUEST_LINK:
-        bar.addWidget(Button("Back to Quest", lambda: window.open_page(1)))
-
-    def choose():
-        index = picker.findText(picker.currentText(), Qt.MatchFixedString)
-        if index < 0:
-            picker.setCurrentText(combo.name)
-        elif picker.itemData(index) != window.COMBO:
-            window.COMBO = picker.itemData(index)
-            window.render()
-    picker.activated.connect(choose)
-    picker.lineEdit().editingFinished.connect(choose)
-    result = placement(profile.hive, combo)
-    cards = scroll(parent)
-    box = panel(cards, combo.name)
-    found = sum(why == "Matches" for _, why in result)
-    box.addWidget(label(f"Best placement   ·   {found} / {len(combo.cells)} match   ·   Discovery reward   {combo.reward}", "muted", True))
-    if combo.mutation:
-        box.addWidget(label(f"Reported mutation   ·   {combo.mutation}. Confirm the requirement in game.", "gold"))
-    box.addWidget(label("BSSMeta and BSS Tools   ·   Reported layout. Confirm activation in game.", "muted", True))
-    change = catalog.revisions.get(combo.id)
-    if change and change.note:
-        box.addWidget(label(change.note, "gold", True))
-    if window.QUEST_LINK:
-        for quest in profile.quests:
-            for n, goal in enumerate(quest.goals):
-                if (quest.id, n) == window.QUEST_LINK and goal.combo == combo.id:
-                    box.addWidget(label(f"{quest.npc}   ·   {goal.title}   ·   {goal.left:,} left", "gold", True))
-
-    def show(i):
-        window.HIGHLIGHTS = [pos for pos, why in result]
-        window.INDEX = i
-        window.open_page(0, linked=True)
-
-    if not result:
-        box.addWidget(label("This pattern does not fit the unlocked cells.", "error"))
-    else:
-        for req, (i, reason) in zip(combo.cells, result):
-            line = row(box)
-            line.addWidget(portrait(req.bee, 68, 46, catalog))
-            line.addWidget(label(("★ Gifted " if req.gifted else "") + catalog.bees[req.bee].name), 2)
-            line.addWidget(label(reason, "muted" if reason == "Matches" else "gold"), 1)
-            line.addWidget(Button("Show in Hive", lambda index=i: show(index)))
-        box.addWidget(Button("View Hive", lambda: show(result[0][0]), True))
     cards.addStretch()
