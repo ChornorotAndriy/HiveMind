@@ -302,6 +302,7 @@ def run():
     app.setStyleSheet(app_style())
     font = app.font()
     font.setHintingPreference(QFont.PreferNoHinting)
+    font.setStyleStrategy(QFont.PreferAntialias | QFont.NoSubpixelAntialias)
     app.setFont(font)
     data = Path(os.environ.get("HIVEMIND_HOME", Path(os.environ["LOCALAPPDATA"]) / "HiveMind"))
     try:

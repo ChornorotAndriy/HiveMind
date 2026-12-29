@@ -47,12 +47,10 @@ QToolTip { background: #18181c; color: #ebebee; border: 1px solid #38383e; paddi
 
 @lru_cache
 def app_style():
-    folder = LOCAL_ASSETS / "fonts"
-    if QFontDatabase.addApplicationFont(str(folder / "GTWalsheimPro-Regular.ttf")) < 0:
+    if QFontDatabase.addApplicationFont(str(LOCAL_ASSETS / "fonts" / "Outfit.ttf")) < 0:
         return STYLE
-    QFontDatabase.addApplicationFont(str(folder / "GTWalsheimPro-Medium.ttf"))
     return STYLE + """
-QWidget { font: 15px "GT Walsheim Pro", "Segoe UI"; }
+QWidget { font: 15px "Outfit", "Segoe UI"; }
 QLabel#title, QLabel#brand, QLabel#heading { font-weight: 500; }
 """
 
@@ -187,6 +185,7 @@ class Button(QPushButton):
         x = 12 if self.NAV else (self.width() - metrics.horizontalAdvance(self.text())) / 2
         y = (self.height() + metrics.ascent() - metrics.descent()) / 2
         path = QPainterPath()
+        path.setFillRule(Qt.WindingFill)
         path.addText(x, y, font, self.text())
         painter.setRenderHint(QPainter.Antialiasing)
         painter.fillPath(path, QColor(ink if self.isEnabled() else "#777780"))
