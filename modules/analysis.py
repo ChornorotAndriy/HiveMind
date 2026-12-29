@@ -3,7 +3,8 @@ from collections import Counter
 from datetime import datetime, timedelta
 from decimal import Decimal
 
-from .models import BEES
+from .catalog import axial
+from .models import BUNDLED
 
 
 def amount(text: str):
@@ -59,7 +60,7 @@ def honey_stats(entries, period, now=None):
     return total, minutes, total * 60 / minutes if minutes else None, points
 
 
-def overview(hive):
+def overview(hive, catalog=BUNDLED):
     bees = [cell.bee for cell in hive.cells if cell.bee]
     gifted = [b.species for b in bees if b.gifted]
     levels = [b.level for b in bees if b.level is not None]
@@ -70,15 +71,14 @@ def overview(hive):
         "Known levels": f"{len(levels)} / {len(bees)}",
         "Unique Gifted": len(set(gifted)),
         "Not visible": sum(c.state == "Not visible" for c in hive.cells),
-        "Colors": Counter(BEES[b.species].color for b in bees),
-        "Rarity": Counter(BEES[b.species].rarity for b in bees),
-        "Species": Counter(BEES[b.species].name for b in bees)
+        "Colors": Counter(catalog.bees[b.species].color for b in bees),
+        "Rarity": Counter(catalog.bees[b.species].rarity for b in bees),
+        "Species": Counter(catalog.bees[b.species].name for b in bees),
+        "Ability sources": Counter(name for b in bees for name in catalog.traits[b.species].abilities_for(b)),
+        "Passive sources": Counter(name for b in bees for name in catalog.traits[b.species].passives),
+        "Gifted hive bonuses": Counter(f"{catalog.bees[key].name} · {bonus.display()}"
+                                       for key in dict.fromkeys(gifted) for bonus in catalog.traits[key].gifted_bonus)
     }
-
-
-def axial(i):
-    q = i % 5
-    return q, i // 5 - q // 2
 
 
 def placement(hive, combo):
@@ -176,3 +176,19 @@ def compare(pair):
     else:
         note = "Needs Review · Compare the changes before choosing. No score is assumed."
     return note, rows
+
+
+def range_warnings(pair, catalog):
+    units = {"percent": "%", "multiplier": "×", "flat": "+"}
+    bounds = {}
+    for tier in catalog.book.amulets:
+        if tier.name == pair.family:
+            for stat in tier.ranges:
+                key = (stat.stat.casefold(), units[stat.unit])
+                bounds.setdefault(key, []).append((Decimal(str(stat.min)), Decimal(str(stat.max))))
+    warnings = []
+    for role, text in (("Current", pair.current), ("New", pair.proposed)):
+        for key, (value, raw) in parse_stats(text).items():
+            if key in bounds and not any(low <= value <= high for low, high in bounds[key]):
+                warnings.append(f"{role} · {raw} is outside all reported {pair.family} ranges.")
+    return warnings

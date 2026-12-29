@@ -12,7 +12,8 @@ from PySide6.QtWidgets import QApplication, QFrame, QLineEdit, QSpinBox, QWidget
 from .analysis import placement
 from .amulets import render_amulets
 from .hive import render_hive
-from .models import COMBOS, DATA, Goal, Priority, Profile
+from .catalog_dialog import game_data
+from .models import Goal, Priority, Profile
 from .quests import render_combo, render_quests
 from .stats import render_stats
 from .storage import Store
@@ -39,7 +40,8 @@ class Window(QWidget):
 
     def reset(self):
         self.PAGE = self.INDEX = 0
-        self.COMBO = "bubblegum-grenades"
+        combos = self.STORE.CATALOG.combos
+        self.COMBO = "bubblegum-grenades" if "bubblegum-grenades" in combos else next(iter(combos))
         self.QUEST_LINK = None
         self.HIGHLIGHTS = []
         self.PERIOD = "Today"
@@ -72,7 +74,7 @@ class Window(QWidget):
             for goal in quest.goals:
                 if not goal.combo or not goal.left:
                     continue
-                combo = COMBOS[goal.combo]
+                combo = self.STORE.CATALOG.combos[goal.combo]
                 old = placement(profile.hive, combo)
                 new = placement(updated, combo)
                 if old and all(s == "Matches" for _, s in old) and not (new and all(s == "Matches" for _, s in new)):
@@ -82,7 +84,7 @@ class Window(QWidget):
             self.render()
             return False
         if self.HIGHLIGHTS:
-            self.HIGHLIGHTS = [pos for pos, _ in placement(updated, COMBOS[self.COMBO])]
+            self.HIGHLIGHTS = [pos for pos, _ in placement(updated, self.STORE.CATALOG.combos[self.COMBO])]
         self.change(action, discard=discard, hive=updated)
         return True
 
@@ -132,7 +134,7 @@ class Window(QWidget):
             bar.addWidget(item)
             bar.addSpacing(7)
         bar.addStretch()
-        bar.addWidget(label(f"Data   {DATA.version}", "muted"))
+        bar.addWidget(label(f"Data   {self.STORE.CATALOG.version}", "muted", True))
         section = layout(gap=14)
         main.addLayout(section, 1)
         (render_hive, render_quests, render_combo, render_amulets, render_stats)[self.PAGE](self, section)
@@ -150,7 +152,21 @@ class Window(QWidget):
         stock.setValue(-1 if profile.swappers is None else profile.swappers)
         grid.addRow("Slot-Swapper stock", stock)
         grid.addRow("Language", label("English"))
-        grid.addRow("Catalog", label(f"{len(COMBOS)} reported layouts"))
+        grid.addRow("Catalog", label(f"{len(self.STORE.CATALOG.combos)} reported layouts"))
+
+        def manage_data():
+            if game_data(dialog, self.STORE):
+                dialog.accept()
+                combos = self.STORE.CATALOG.combos
+                if self.COMBO not in combos:
+                    self.COMBO = next(iter(combos))
+                    self.HIGHLIGHTS = []
+                elif self.HIGHLIGHTS:
+                    self.HIGHLIGHTS = [i for i, _ in placement(self.STORE.PROFILE.hive, combos[self.COMBO])]
+                self.render()
+
+        dialog.BOX.addWidget(Button("Game Data", manage_data))
+
         def create():
             child = Dialog(dialog, "New Profile")
             new_name = QLineEdit()
@@ -172,8 +188,8 @@ class Window(QWidget):
     def history(self):
         dialog = Dialog(self, "History", 550)
         records = scroll(dialog.BOX)
-        for version, created, action in self.STORE.history():
-            records.addWidget(label(f"v{version}     {created} UTC     {action}", "", True))
+        for version, created, action, catalog in self.STORE.history():
+            records.addWidget(label(f"v{version}     {created} UTC     Data {catalog}\n{action}", "", True))
         records.addStretch()
         if self.STORE.previous() is not None:
             def undo():

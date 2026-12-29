@@ -1,0 +1,213 @@
+{
+  "version": "2026-12-28",
+  "checked_on": "2026-12-28",
+  "status": "reported",
+  "season": "Beesmas 2026",
+  "sources": [
+    "https://bssmeta.org/guides/beesmas",
+    "https://outputlag.com/guides/bee-swarm-beesmas-2026-quests/"
+  ],
+  "rune_sources": [
+    "https://beeswarmsimulatorwiki.com/wiki/rune/",
+    "https://beeswarmsimulatorwiki.com/wiki/anomaly/"
+  ],
+  "runes": [
+    {
+      "type": "Permanent",
+      "badge": "Cadet",
+      "reroll": true
+    },
+    {
+      "type": "Random",
+      "badge": null,
+      "reroll": false
+    }
+  ],
+  "anomalies": [
+    {
+      "field": "sunflower-field",
+      "name": "Sunflower Beams"
+    },
+    {
+      "field": "bamboo-field",
+      "name": "Bamboo Shoots"
+    },
+    {
+      "field": "rose-field",
+      "name": "Rosebud Brambles"
+    }
+  ],
+  "quests": [
+    {"id":"bee-bear-1","npc":"Bee Bear","name":"Beesmas Begins","stage":1,"goals":[
+      {"title":"Honey","target":1000,"kind":"counter"},
+      {"title":"White pollen","target":250,"kind":"counter"},
+      {"title":"Red pollen","target":250,"kind":"counter"},
+      {"title":"Snowflakes","target":5,"kind":"counter"}
+    ]},
+    {"id":"bee-bear-2","npc":"Bee Bear","name":"The Basics of Beesmas","stage":2,"goals":[
+      {"title":"Pollen","target":5000,"kind":"counter"},
+      {"title":"Tokens","target":25,"field":"clover-field","kind":"counter"},
+      {"title":"Tokens","target":25,"field":"mushroom-field","kind":"counter"},
+      {"title":"Royal Jelly used","target":1,"kind":"counter"},
+      {"title":"Treat fed to a bee","target":1,"kind":"counter"}
+    ]},
+    {"id":"bee-bear-3","npc":"Bee Bear","name":"Our First Delivery","stage":3,"goals":[
+      {"title":"Red pollen","target":25000,"kind":"counter"},
+      {"title":"Bloom petals caught","target":50,"kind":"counter"},
+      {"title":"Snowflakes","target":50,"kind":"counter"},
+      {"title":"Ladybugs defeated","target":5,"kind":"counter"},
+      {"title":"Present delivered","target":1,"kind":"counter"}
+    ]},
+    {"id":"mother","npc":"Mother Bear","name":"Gingerbread House","stage":null,"goals":[
+      {"title":"Pollen","target":10000,"field":"sunflower-field","kind":"counter"},
+      {"title":"Treat tokens","target":100,"kind":"counter"},
+      {"title":"Strawberries","target":100,"kind":"counter"},
+      {"title":"Blueberries","target":100,"kind":"counter"},
+      {"title":"Gumdrops","target":100,"kind":"counter"},
+      {"title":"Moon Charms","target":10,"kind":"counter"}
+    ]},
+    {"id":"black","npc":"Black Bear","name":"Honey Wreath","stage":null,"goals":[
+      {"title":"Honey","target":5000,"kind":"counter"},
+      {"title":"White pollen","target":2500,"kind":"counter"},
+      {"title":"Bloom petals caught","target":25,"kind":"counter"},
+      {"title":"Honey tokens","target":25,"kind":"counter"},
+      {"title":"Leaf tokens","target":10,"kind":"counter"},
+      {"title":"Snowflakes","target":10,"kind":"counter"}
+    ]},
+    {"id":"brown","npc":"Brown Bear","name":"Stockings","stage":null,"goals":[
+      {"title":"Pollen","target":1000000,"field":"clover-field","kind":"counter"},
+      {"title":"Ability tokens","target":500,"kind":"counter"},
+      {"title":"Sprout tokens","target":250,"kind":"counter"},
+      {"title":"Bitterberries","target":25,"kind":"counter"},
+      {"title":"Field Dice","target":5,"kind":"counter"},
+      {"title":"Micro-Converters","target":5,"kind":"counter"}
+    ]},
+    {"id":"panda","npc":"Panda Bear","name":"Snowbear","stage":null,"goals":[
+      {"title":"Spiders defeated","target":5,"kind":"counter"},
+      {"title":"Vicious Bees defeated","target":5,"kind":"counter"},
+      {"title":"Gingerbread Bears","target":5,"kind":"counter"},
+      {"title":"Snowflake tokens","target":100,"kind":"counter"},
+      {"title":"Battle Badge earned","target":1,"kind":"counter"},
+      {"title":"Blueberries delivered to Panda Bear","target":6,"kind":"counter"}
+    ]},
+    {"id":"polar","npc":"Polar Bear","name":"Beesmas Feast","stage":null,"goals":[
+      {"title":"Pollen","target":10000000,"field":"pumpkin-patch","kind":"counter"},
+      {"title":"Satisfying Nectar (minutes)","target":120,"kind":"counter"},
+      {"title":"Puffshrooms popped","target":10,"field":"pumpkin-patch","kind":"counter"},
+      {"title":"Puffshrooms popped","target":10,"field":"strawberry-field","kind":"counter"},
+      {"title":"Rare Puffshroom popped","target":1,"kind":"counter"},
+      {"title":"Sunflower Seeds","target":500,"kind":"counter"},
+      {"title":"Gingerbread Bears","target":10,"kind":"counter"}
+    ]},
+    {"id":"science","npc":"Science Bear","name":"Beesmas Lights","stage":null,"goals":[
+      {"title":"Pollen using Pulsar","target":400000,"kind":"counter"},
+      {"title":"Pollen using Electro-Magnet","target":150000,"kind":"counter"},
+      {"title":"Sunflower Beams level increases","target":10,"field":"sunflower-field","kind":"counter"},
+      {"title":"Bee mutations applied","target":5,"kind":"counter"},
+      {"title":"Discover any combo","target":1,"kind":"discover"},
+      {"title":"Fireflies chased","target":77,"kind":"counter"},
+      {"title":"Sticker request (check in game)","target":1,"kind":"counter"}
+    ]},
+    {"id":"dapper","npc":"Dapper Bear","name":"Samovar","stage":null,"goals":[
+      {"title":"Blue pollen","target":25000000,"kind":"counter"},
+      {"title":"Refreshing Nectar (minutes)","target":480,"kind":"counter"},
+      {"title":"Comforting Nectar (minutes)","target":480,"kind":"counter"},
+      {"title":"Planter tokens","target":500,"kind":"counter"},
+      {"title":"Green Bloom petals caught","target":50,"kind":"counter"},
+      {"title":"Discover Leafy Landmines","target":1,"kind":"discover","combo":"leafy-landmines"},
+      {"title":"Requested leaf stickers","target":5,"kind":"counter"},
+      {"title":"Requested bee sticker","target":1,"kind":"counter"},
+      {"title":"Yellow Coffee Mug sticker","target":1,"kind":"counter"}
+    ]},
+    {"id":"riley","npc":"Riley Bee","name":"Honeyday Candles","stage":null,"goals":[
+      {"title":"Pollen","target":500000000,"field":"rose-field","kind":"counter"},
+      {"title":"Soft Wax","target":100,"kind":"counter"},
+      {"title":"Flame Heat (minutes)","target":60,"kind":"counter"},
+      {"title":"Fire Ants defeated","target":10,"kind":"counter"},
+      {"title":"Brambles defeated","target":500,"kind":"counter"},
+      {"title":"Rosebud Red Extracts","target":10,"kind":"counter"},
+      {"title":"Discover Red Team Go!","target":1,"kind":"discover","combo":"red-team-go"},
+      {"title":"Discover Mischief Maker","target":1,"kind":"discover","combo":"mischief-maker"}
+    ]},
+    {"id":"bucko","npc":"Bucko Bee","name":"Snow Machine","stage":null,"goals":[
+      {"title":"Pollen","target":500000000,"field":"bamboo-field","kind":"counter"},
+      {"title":"Snowflakes","target":1000,"kind":"counter"},
+      {"title":"Blue Bloom petals caught","target":500,"kind":"counter"},
+      {"title":"Cyan Bloom petals caught","target":100,"kind":"counter"},
+      {"title":"Bamboo Shoots grown","target":50,"kind":"counter"},
+      {"title":"Bamboo Shoot Blue Extracts","target":10,"kind":"counter"},
+      {"title":"Discover Explosively Cool","target":1,"kind":"discover","combo":"explosively-cool"},
+      {"title":"Discover Blue Team Go!","target":1,"kind":"discover","combo":"blue-team-go"}
+    ]},
+    {"id":"onett","npc":"Onett","name":"Yard Art on The Lid","stage":null,"goals":[
+      {"title":"Pollen","target":100000000,"field":"mountain-top-field","kind":"counter"},
+      {"title":"Inspire stacks","target":250,"kind":"counter"},
+      {"title":"Lobs caught","target":250,"kind":"catch"},
+      {"title":"Anomalies activated","target":25,"kind":"anomaly"},
+      {"title":"Retro combo activation followed by round 10+","target":1,"kind":"activate"},
+      {"title":"Hive Combo Hotshot badge","target":1,"kind":"counter"},
+      {"title":"Requested star sticker","target":1,"kind":"counter"}
+    ]},
+    {"id":"spirit","npc":"Spirit Bear","name":"Galentine's Shrine","stage":null,"goals":[
+      {"title":"White pollen","target":4000000000,"kind":"counter"},
+      {"title":"Goo","target":40000000,"field":"rose-field","kind":"counter"},
+      {"title":"White Bloom petals caught","target":4000,"kind":"counter"},
+      {"title":"Wild Windy Bee tokens","target":1100,"kind":"counter"},
+      {"title":"Lob bounces","target":400,"kind":"counter"},
+      {"title":"Shared Jelly Bean tokens","target":400,"kind":"counter"},
+      {"title":"Memory Match pairs","target":80,"kind":"counter"},
+      {"title":"Rosebud level","target":10,"kind":"counter"},
+      {"title":"Star Jelly donated to Wind Shrine","target":1,"kind":"counter"},
+      {"title":"Sticker request (check in game)","target":1,"kind":"counter"}
+    ]},
+    {"id":"honey","npc":"Honey Bee","name":"Honey Wreath?","stage":null,"goals":[
+      {"title":"Honey","target":999999999,"kind":"counter"},
+      {"title":"Conversion links","target":99999,"kind":"counter"},
+      {"title":"Honey tokens","target":99999,"kind":"counter"},
+      {"title":"Honeystorm tokens","target":9999,"kind":"counter"},
+      {"title":"Yellow Bloom petals caught","target":999,"kind":"counter"},
+      {"title":"Honey tokens","target":999,"field":"hub-field","kind":"counter"},
+      {"title":"Honey Gift lobs","target":999,"kind":"catch"},
+      {"title":"Discover The Handsome","target":1,"kind":"discover","combo":"the-handsome"},
+      {"title":"Honey Bee Bear sticker","target":1,"kind":"counter"}
+    ]},
+    {"id":"stick","npc":"Stick Bug","name":"Nymph Hats","stage":null,"goals":[
+      {"title":"Pollen","target":5000000000,"field":"pineapple-patch","kind":"counter"},
+      {"title":"Pollen","target":2000000000,"field":"bamboo-field","kind":"counter"},
+      {"title":"Stick Bug tokens","target":5000,"kind":"counter"},
+      {"title":"Defense Totem tokens","target":4000,"kind":"counter"},
+      {"title":"Tenacious Brambles defeated","target":50,"kind":"counter"},
+      {"title":"Beequips for nymphs","target":50,"kind":"counter"},
+      {"title":"Cogmowers defeated","target":10,"kind":"counter"},
+      {"title":"Walking Stick Nymph sticker","target":1,"kind":"counter"}
+    ]},
+    {"id":"robo","npc":"Robo Bear","name":"Party Cake","stage":null,"goals":[
+      {"title":"Goo","target":134217728,"kind":"counter"},
+      {"title":"Cogs","target":512,"kind":"counter"},
+      {"title":"Robo rounds completed at round 5+","target":64,"kind":"counter"},
+      {"title":"Robo combo activations","target":32,"kind":"activate"},
+      {"title":"Golden Cogmowers defeated","target":8,"kind":"counter"},
+      {"title":"Robo quests for making honey","target":4,"kind":"counter"},
+      {"title":"Robo pollen quests","target":2,"field":"mountain-top-field","kind":"counter"},
+      {"title":"Robo conversion quests","target":2,"kind":"counter"},
+      {"title":"Autocomplete upgrade","target":1,"kind":"counter"},
+      {"title":"DDoS upgrade","target":1,"kind":"counter"},
+      {"title":"Sticker request (check in game)","target":1,"kind":"counter"}
+    ]},
+    {"id":"gummy","npc":"Gummy Bear","name":"Goo Years Beacon","stage":null,"goals":[
+      {"title":"Goo from white flowers","target":1000000000000,"kind":"counter"},
+      {"title":"Gumdrops used","target":2500,"kind":"counter"},
+      {"title":"Gummy Bee abilities triggered","target":1000,"kind":"counter"},
+      {"title":"Bubblegum Grenades lobs caught","target":500,"kind":"catch","combo":"bubblegum-grenades"},
+      {"title":"Bomb lobs","target":5000,"kind":"counter"},
+      {"title":"Sunflower Beams level increases","target":250,"field":"sunflower-field","kind":"counter"},
+      {"title":"Sunflower Beams peak level","target":13,"field":"sunflower-field","kind":"counter"},
+      {"title":"Rocket Launcher damage","target":2500000,"kind":"counter"},
+      {"title":"Robo quests for collecting goo","target":10,"kind":"counter"},
+      {"title":"Blue Cannon uses","target":25,"kind":"counter"},
+      {"title":"Yellow Cannon uses","target":25,"kind":"counter"},
+      {"title":"Red Cannon uses","target":25,"kind":"counter"},
+      {"title":"Discover Goo Unit","target":1,"kind":"discover","combo":"goo-unit"}
+    ]}
+  ]
+}

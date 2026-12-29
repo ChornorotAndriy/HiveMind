@@ -1,17 +1,15 @@
-import json
 import sys
 from datetime import datetime
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, model_validator
+
+from .catalog import ROOT, Text, load_catalog
 
 
-ROOT = Path(__file__).resolve().parent.parent
-ASSETS = ROOT / "assets"
 IMAGES = (Path(sys.executable).parent if getattr(sys, "frozen", False) else ROOT) / "assets" / "bees"
-Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 Goal = Literal["Mixed", "Blue", "Red", "White", "Undecided"]
 Priority = Literal["Quests", "Gathering", "Conversion", "Combat"]
 
@@ -24,60 +22,10 @@ class Record(BaseModel):
     model_config = ConfigDict(extra="forbid", revalidate_instances="always")
 
 
-class Species(Record):
-    id: Text
-    name: Text
-    rarity: Text
-    color: Text
-    file: Text = Field(pattern=r"^[a-z]+\.(png|webp)$")
-    source: Text
-
-
-def by_id(items):
-    result = {item.id: item for item in items}
-    if len(result) != len(items):
-        raise ValueError("Duplicate catalog ID.")
-    return result
-
-
-BEES = by_id([Species.model_validate(row) for row in json.loads(
-    (ASSETS / "bees/index.json").read_text(encoding="utf-8")
-)])
-
-
-class Requirement(Record):
-    bee: Text
-    q: int
-    r: int
-    gifted: bool
-
-
-class Combo(Record):
-    id: Text
-    name: Text
-    cells: list[Requirement] = Field(min_length=1)
-    mutation: Text | None
-    reward: Text
-
-    @model_validator(mode="after")
-    def check_cells(self):
-        if any(c.bee not in BEES for c in self.cells):
-            raise ValueError(f"{self.id}: unknown bee.")
-        if len({(c.q, c.r) for c in self.cells}) != len(self.cells):
-            raise ValueError(f"{self.id}: duplicate position.")
-        return self
-
-
-class Catalog(Record):
-    version: Text
-    status: Literal["reported"]
-    source: Text
-    capacity: int = Field(gt=0)
-    combos: list[Combo]
-
-
-DATA = Catalog.model_validate_json((ASSETS / "combos.json").read_bytes())
-COMBOS = by_id(DATA.combos)
+BUNDLED = load_catalog()
+DATA, SEASON, AMULET_BOOK = BUNDLED.data, BUNDLED.season, BUNDLED.book
+BEES, COMBOS, TRAITS = BUNDLED.bees, BUNDLED.combos, BUNDLED.traits
+FIELDS, REVISIONS = BUNDLED.fields, BUNDLED.revisions
 
 
 class Bee(Record):
@@ -88,12 +36,6 @@ class Bee(Record):
     mutation: Text = "Unknown"
     beequip: Text = "Unknown"
     protected: bool = False
-
-    @model_validator(mode="after")
-    def check_species(self):
-        if self.species not in BEES:
-            raise ValueError(f"Unknown bee species: {self.species}")
-        return self
 
 
 class Cell(Record):
@@ -119,6 +61,13 @@ class Hive(Record):
             raise ValueError("Duplicate bee ID.")
         return self
 
+    def check_catalog(self, catalog):
+        if len(self.cells) > catalog.data.capacity:
+            raise ValueError("Catalog capacity is too small for this hive.")
+        for cell in self.cells:
+            if cell.bee and cell.bee.species not in catalog.bees:
+                raise ValueError(f"Unknown bee species: {cell.bee.species}")
+
     def swap(self, start: int, end: int):
         a, b = self.cells[start], self.cells[end]
         if a.fixed or b.fixed:
@@ -133,12 +82,6 @@ class Objective(Record):
     current: int = Field(ge=0)
     target: int = Field(gt=0)
     combo: str | None = None
-
-    @model_validator(mode="after")
-    def check_combo(self):
-        if self.combo and self.combo not in COMBOS:
-            raise ValueError("Unknown combo.")
-        return self
 
     @property
     def left(self):
@@ -192,9 +135,15 @@ class Profile(Record):
     amulets: Amulets | None = None
 
     @model_validator(mode="after")
-    def check_data(self):
-        if self.catalog_version != DATA.version:
+    def check_data(self, info: ValidationInfo):
+        catalog = info.context or BUNDLED
+        if self.catalog_version != catalog.version:
             raise ValueError("Unsupported catalog_version.")
+        self.hive.check_catalog(catalog)
+        for quest in self.quests:
+            for goal in quest.goals:
+                if goal.combo is not None and goal.combo not in catalog.combos:
+                    raise ValueError(f"{quest.name}: unknown combo {goal.combo}.")
         if len({q.id for q in self.quests}) != len(self.quests):
             raise ValueError("Duplicate quest ID.")
         if len({e.hour for e in self.entries}) != len(self.entries):
