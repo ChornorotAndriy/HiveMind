@@ -39,7 +39,7 @@ def review(parent, store, result, expected, rollback):
     package, edits, effects = result
     store.check_update(package)
     dialog = Dialog(parent, "Review Catalog Changes", 670)
-    dialog.BOX.addWidget(label(f"{store.PROFILE.name}   ·   {store.CATALOG.version} → {package.version}", "heading", True))
+    dialog.BOX.addWidget(label(store.PROFILE.name, "heading", True))
     dialog.BOX.addWidget(label(
         f"{len(package.bees)} bees     {len(package.combos)} combos     {len(package.fields)} fields     "
         f"{len(package.season.quests)} quests     {len(package.book.amulets)} amulet variants", "muted", True))
@@ -47,15 +47,15 @@ def review(parent, store, result, expected, rollback):
     details.setReadOnly(True)
     details.setPlainText("\n".join([
         "Impact on this profile", *(effects or ["No changes to current results."]),
-        "", f"Catalog changes ({len(edits)})", *(edits or ["Only the version changes."])
+        "", f"Catalog changes ({len(edits)})", *(edits or ["No changes to game data."])
     ]))
     dialog.BOX.addWidget(details, 1)
-    dialog.BOX.addWidget(label("Only this profile will change. Your hive, progress and history will be kept.", "muted", True))
+    dialog.BOX.addWidget(label("Only this profile will change. Your hive and progress will be kept.", "muted", True))
     def apply():
         try:
             store.apply_catalog(package, expected)
         except sqlite3.Error as error:
-            raise ValueError("Could not save the catalog. The previous version is still active.") from error
+            raise ValueError("Could not save the catalog. Your current catalog is still active.") from error
 
     dialog.actions("Roll Back" if rollback else "Apply Update", apply)
     dialog.resize(740, 510)
@@ -64,7 +64,7 @@ def review(parent, store, result, expected, rollback):
 
 def game_data(parent, store):
     dialog = Dialog(parent, "Game Data", 500)
-    dialog.BOX.addWidget(label(f"{store.PROFILE.name}   ·   {store.CATALOG.version}", "heading", True))
+    dialog.BOX.addWidget(label(store.PROFILE.name, "heading", True))
     dialog.BOX.addWidget(label("Import one catalog JSON file. You can review changes before applying them.", "muted", True))
 
     def handle(source=None):
@@ -101,12 +101,12 @@ def game_data(parent, store):
     actions.addWidget(Button("Import Catalog", handle, True))
     actions.addWidget(Button("Export Catalog", export))
     versions = store.catalog_versions()
-    dialog.BOX.addWidget(label("Previous versions", "heading"))
+    dialog.BOX.addWidget(label("Previous catalogs", "heading"))
     if versions:
         line = row(dialog.BOX)
-        picker = choice(versions)
+        picker = choice(["Most recent" if i == 0 else f"{i + 1} catalogs ago" for i in range(len(versions))])
         line.addWidget(picker, 1)
-        line.addWidget(Button("Review Rollback", lambda: handle(picker.currentText())))
+        line.addWidget(Button("Review Rollback", lambda: handle(versions[picker.currentIndex()])))
     else:
         dialog.BOX.addWidget(label("No previous catalog for this profile.", "muted"))
     return dialog.exec()

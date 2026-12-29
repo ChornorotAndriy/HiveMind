@@ -98,7 +98,7 @@ def edit_entry(window, entry=None):
             entries[entries.index(entry)] = item
         else:
             entries.append(item)
-        window.change("Saved honey entry", entries=entries)
+        window.change(entries=entries)
     dialog.actions("Save Entry", save)
     dialog.exec()
 
@@ -131,9 +131,9 @@ def render_stats(window, parent):
     else:
         chart.addWidget(label("Add an hourly entry to start tracking honey and time farmed.", "muted"))
     if profile.entries:
-        history = panel(cards, "All entries")
+        entries = panel(cards, "All entries")
         for entry in sorted(profile.entries, key=lambda e: e.hour, reverse=True):
-            line = row(history)
+            line = row(entries)
             line.addWidget(label(f"{entry.hour.astimezone():%Y-%m-%d  %H:%M}     {entry.session}", "muted", True), 1)
             line.addWidget(label(f"{short(entry.honey)}    ·    {entry.minutes} min"))
             line.addWidget(Button("Edit", lambda e=entry: edit_entry(window, e)))

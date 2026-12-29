@@ -4,9 +4,10 @@ from PySide6.QtCore import Qt, QPointF, QRectF, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QCheckBox, QGraphicsView, QGraphicsScene, QLineEdit, QSpinBox, QComboBox, QListWidget
 
-from .analysis import hive_type, overview, sources, swap_plan
+from .analysis import hive_type, overview, sources
 from .matches import scan
 from .models import BUNDLED, Bee, Cell
+from .planner import Plan, cost_text, draft_steps
 from .widgets import Button, Dialog, choice, form, label, layout, message, mix, panel, picture, portrait, row
 
 
@@ -324,6 +325,9 @@ def render_hive(window, parent):
     title = row(board)
     title.addWidget(label("Hive layout", "heading"))
     title.addStretch()
+    if window.STORE.plan()[0]:
+        from .plan_dialog import steps
+        title.addWidget(Button("Resume Plan", lambda: steps(window)))
     title.addWidget(Button("Summary", lambda: show_report(window, hive)))
     stats = overview(hive, catalog)
     board.addWidget(label("     ".join(f"{k}   {stats[k]}" for k in ("Bees", "Gifted", "Avg. level")), "muted"))
@@ -344,7 +348,7 @@ def render_hive(window, parent):
     levels = QCheckBox("Levels")
     levels.setChecked(profile.levels)
     legend.addWidget(levels)
-    levels.toggled.connect(lambda on: window.change("Levels display", levels=on))
+    levels.toggled.connect(lambda on: window.change(levels=on))
 
     side = layout()
     main.addLayout(side, 5)
@@ -355,7 +359,7 @@ def render_hive(window, parent):
         if changed is not None and changed != hive.cells[i]:
             updated = hive.model_copy(deep=True)
             updated.cells[i] = changed
-            window.save_hive(updated, "Edited hive")
+            window.save_hive(updated)
 
     def select(i):
         window.INDEX = i
@@ -396,7 +400,7 @@ def render_hive(window, parent):
     def lock(i, on):
         updated = hive.model_copy(deep=True)
         updated.cells[i].fixed = on
-        window.save_hive(updated, "Changed position lock")
+        window.save_hive(updated)
 
     def swap(start, end):
         try:
@@ -404,7 +408,7 @@ def render_hive(window, parent):
             updated.swap(start, end)
             if message(window, "Swap bees", "Swap these two bees with their levels, mutations and beequips?", "Swap"):
                 window.INDEX = end
-                window.save_hive(updated, "Swapped two bees")
+                window.save_hive(updated)
         except ValueError as error:
             message(window, "Swap bees", str(error))
 
@@ -415,11 +419,20 @@ def render_hive(window, parent):
 
 
 def preview(window):
+    from .plan_dialog import comparison, save_plan, steps
+
     store = window.STORE
+    expected = store.ID, store.VERSION
     draft, stale = store.draft()
     saved = store.PROFILE.hive
-    if stale:
-        if not message(window, "Outdated draft", "Your saved hive changed. Discard the old draft?", "Discard"):
+    reason = "Your saved hive changed." if stale else ""
+    if draft and not stale:
+        try:
+            draft_steps(saved, draft)
+        except ValueError as error:
+            reason = str(error)
+    if reason:
+        if not message(window, "Outdated draft", reason + " Discard the old draft?", "Discard"):
             return
         store.discard_draft()
         draft = None
@@ -435,19 +448,17 @@ def preview(window):
     dialog.BOX.addWidget(status)
 
     def update():
-        steps = swap_plan(saved, draft)
+        swaps = draft_steps(saved, draft)
         if draft != saved:
             store.save_draft(draft)
         else:
             store.discard_draft()
         canvas.viewport().update()
-        if steps is None:
-            text = "Composition changed. Swap cost unavailable."
+        if swaps is None:
+            text = "Bee or property changes require separate edits. Swaps alone cannot produce this draft."
         else:
-            text = f"Swaps   {len(steps)}     Return   {len(steps)}"
-            stock = store.PROFILE.swappers
-            if stock is not None and stock < len(steps):
-                text += f"     Missing   {len(steps) - stock} Slot-Swapper"
+            text = cost_text(len(swaps), store.PROFILE.swappers)
+        guide.setEnabled(bool(swaps) and (store.PROFILE.swappers is None or store.PROFILE.swappers >= len(swaps)))
         status.setText(text)
 
     def swap(a, b):
@@ -462,8 +473,13 @@ def preview(window):
     def edit(i):
         cell = edit_cell(dialog, draft.cells[i], store.CATALOG)
         if cell:
-            draft.cells[i] = cell
-            update()
+            old = draft.cells[i]
+            try:
+                draft.cells[i] = cell
+                update()
+            except ValueError as error:
+                draft.cells[i] = old
+                message(dialog, "Edit Draft Bee", str(error))
 
     def discard():
         if message(dialog, "Restore Original Hive", "Discard all draft changes?", "Restore"):
@@ -471,17 +487,26 @@ def preview(window):
             dialog.reject()
 
     def apply():
-        if window.save_hive(draft, "Applied hive draft", discard=True):
+        if window.save_hive(draft, discard=True):
             dialog.accept()
+
+    def guide_swaps():
+        plan = Plan(start=saved, steps=draft_steps(saved, draft))
+        if save_plan(dialog, store, plan, expected):
+            dialog.done(2)
 
     canvas.swap.connect(swap)
     canvas.edit.connect(edit)
     buttons = row(dialog.BOX)
     buttons.addWidget(Button("Edit Draft Bee", lambda: edit(canvas.SELECTED)))
     buttons.addWidget(Button("Restore Original Hive", discard))
+    buttons.addWidget(Button("Compare", lambda: comparison(dialog, store, draft)))
+    guide = Button("View Steps", guide_swaps)
+    buttons.addWidget(guide)
     buttons.addStretch()
     buttons.addWidget(Button("Keep Draft", dialog.reject))
     buttons.addWidget(Button("Apply Changes", apply, True))
     update()
-    dialog.resize(880, 610)
-    dialog.exec()
+    dialog.resize(930, 610)
+    if dialog.exec() == 2:
+        steps(window)

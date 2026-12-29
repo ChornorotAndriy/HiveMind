@@ -4,6 +4,7 @@ from PySide6.QtWidgets import QComboBox, QLineEdit, QListWidget, QListWidgetItem
 
 from .matches import conflicts, filter_combos, rune_access, scan, shape
 from .models import ComboState
+from .plan_dialog import find_best, steps
 from .quests import combo_choice
 from .widgets import Button, Dialog, choice, form, label, panel, picture, row, scroll
 
@@ -136,7 +137,7 @@ def edit_progress(window, combo, state):
         updated = ComboState(discovered=values[discovered.currentIndex()], claimed=values[claimed.currentIndex()],
                              active=state.active)
         if updated != state:
-            window.change(f"Updated progress · {combo.name}", combos={**window.STORE.PROFILE.combos, combo.id: updated})
+            window.change(combos={**window.STORE.PROFILE.combos, combo.id: updated})
 
     dialog.actions("Save", save)
     dialog.exec()
@@ -169,6 +170,9 @@ def render_combo(window, parent):
     box = panel(cards)
     header = row(box)
     header.addWidget(label(combo.name, "heading", True), 1)
+    if window.STORE.plan()[0]:
+        header.addWidget(Button("Resume Plan", lambda: steps(window)))
+    header.addWidget(Button("Find Best Plan", lambda: find_best(window), True))
     header.addWidget(Button("Edit Progress", lambda: edit_progress(window, combo, state)))
     flags = {None: "Unknown", True: "Yes", False: "No"}
     box.addWidget(label(f"Discovered   {flags[state.discovered]}     ·     Reward claimed   {flags[state.claimed]}"
@@ -225,8 +229,7 @@ def render_combo(window, parent):
         else:
             positions.append(item.positions)
         updated = ComboState(active=positions, discovered=True, claimed=state.claimed)
-        action = "Cleared active layout" if active else "Confirmed active layout"
-        window.change(f"{action} · {combo.name}", combos={**profile.combos, combo.id: updated})
+        window.change(combos={**profile.combos, combo.id: updated})
 
     line = row(box)
     status = "Active · confirmed" if active else item.status

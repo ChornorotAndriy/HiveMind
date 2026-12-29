@@ -65,7 +65,7 @@ def impact(profile, catalog, cancelled=None):
 def preview_update(profile, current, raw, cancelled=None):
     package = Package.from_json(raw)
     if current.version == package.version:
-        raise CatalogError("Choose a different catalog version.")
+        raise CatalogError("Choose a different catalog.")
     candidate = profile.for_catalog(package)
     before = json.loads(current.to_json())
     after = json.loads(package.to_json())

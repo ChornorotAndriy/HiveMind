@@ -97,7 +97,7 @@ def edit_quest(window, quest=None, template=None):
         else:
             quests.append(result)
         window.QUEST_LINK = (result.id, 0)
-        window.change("Saved quest", quests=quests)
+        window.change(quests=quests)
 
     dialog.actions("Save Quest", save)
     dialog.resize(920 if template else 800, 550 if template else 440)
