@@ -2,6 +2,7 @@ from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import QComboBox, QLineEdit, QListWidget, QListWidgetItem
 
+from .hive import quest_warning
 from .matches import conflicts, filter_combos, rune_access, scan, shape
 from .models import ComboState
 from .plan_dialog import find_best, steps
@@ -177,10 +178,9 @@ def render_combo(window, parent):
     flags = {None: "Unknown", True: "Yes", False: "No"}
     box.addWidget(label(f"Discovered   {flags[state.discovered]}     ·     Reward claimed   {flags[state.claimed]}"
                         f"     ·     One-time reward   {combo.reward}", "muted", True))
-    for quest in profile.quests:
-        for goal in quest.goals:
-            if goal.combo == combo.id:
-                box.addWidget(label(f"{quest.npc}   ·   {goal.title}   ·   {goal.left:,} left", "gold", True))
+    for quest, goal in profile.pending_goals():
+        if goal.combo == combo.id:
+            box.addWidget(label(f"{quest.npc}   ·   {goal.title}   ·   {goal.remaining}", "gold", True))
     change = catalog.revisions.get(combo.id)
     if change and change.note:
         box.addWidget(label(change.note, "gold", True))
@@ -225,6 +225,11 @@ def render_combo(window, parent):
     def toggle():
         positions = state.active.copy()
         if active:
+            linked = [(f"{q.npc} · {combo.name} · {g.title} · {g.remaining}", item.positions)
+                      for q, g in profile.pending_goals()
+                      if g.combo == combo.id]
+            if len(positions) == 1 and linked and not quest_warning(window, window.STORE, linked, "Clear Active"):
+                return
             positions.remove(item.positions)
         else:
             positions.append(item.positions)

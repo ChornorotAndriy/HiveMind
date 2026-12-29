@@ -1,18 +1,25 @@
 import re
 from collections import Counter
 from datetime import datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, localcontext
 
 from .matches import layouts
 from .models import BUNDLED
 
 
 def amount(text: str):
-    match = re.fullmatch(r"(\d+(?:\.\d+)?)\s*([KMBT]?)", text.strip().upper())
+    text = text.strip().upper().replace("\u00a0", " ").replace("\u202f", " ")
+    if re.fullmatch(r"\d{1,3}([, ])\d{3}(?:\1\d{3})*", text):
+        text = text.replace(",", "").replace(" ", "")
+    if "," in text:
+        raise ValueError("Check the separator. Use 1.25B for decimals or 1 250 000 for a whole number.")
+    match = re.fullmatch(r"(\d+(?:\.\d+)?)\s*([KMBT]?)", text)
     if not match:
         raise ValueError("Enter a whole amount or use K, M, B or T, for example 1.25B.")
     value, unit = match.groups()
-    result = Decimal(value) * 1000 ** (" KMBT".index(unit or " "))
+    with localcontext() as ctx:
+        ctx.prec = max(ctx.prec, len(value) + 12)
+        result = Decimal(value) * 1000 ** (" KMBT".index(unit or " "))
     if result != int(result):
         raise ValueError("The amount must be a whole number.")
     return int(result)
