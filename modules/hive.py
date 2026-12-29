@@ -5,7 +5,7 @@ from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QCheckBox, QGraphicsView, QGraphicsScene, QLineEdit, QSpinBox, QComboBox
 
 from .analysis import overview, swap_plan
-from .models import BEES, COMBOS, Bee, Cell
+from .models import BUNDLED, Bee, Cell
 from .widgets import Button, Dialog, choice, form, label, layout, message, mix, panel, picture, portrait, row, scroll
 
 
@@ -14,7 +14,7 @@ class HiveMap(QGraphicsView):
     edit = Signal(int)
     swap = Signal(int, int)
 
-    def __init__(self, hive, levels, selected, highlights=()):
+    def __init__(self, hive, levels, selected, highlights=(), catalog=BUNDLED):
         super().__init__()
         self.setScene(QGraphicsScene(self))
         self.setSceneRect(0, 0, 1, 1)
@@ -23,6 +23,7 @@ class HiveMap(QGraphicsView):
         self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.setMinimumSize(208, 328)
         self.HIVE = hive
+        self.CATALOG = catalog
         self.LEVELS = levels
         self.SELECTED = selected
         self.HIGHLIGHTS = highlights
@@ -71,7 +72,7 @@ class HiveMap(QGraphicsView):
                 mark = {"Empty": "+", "Locked": "×", "Not visible": "?"}
                 painter.drawText(rect, Qt.AlignCenter, mark[cell.state])
                 continue
-            pix = picture(bee.species)
+            pix = picture(bee.species, self.CATALOG)
             if pix.isNull():
                 painter.drawText(rect, Qt.AlignCenter, bee.species[:3].title())
             else:
@@ -134,7 +135,7 @@ class HiveMap(QGraphicsView):
         event.ignore()
 
 
-def edit_cell(parent, cell):
+def edit_cell(parent, cell, catalog):
     dialog = Dialog(parent, "Edit bee" if cell.bee else "Add bee")
     grid = form(dialog.BOX)
     original = cell.bee
@@ -143,10 +144,11 @@ def edit_cell(parent, cell):
     species = QComboBox()
     species.setEditable(True)
     species.setInsertPolicy(QComboBox.NoInsert)
-    for bee in sorted(BEES.values(), key=lambda b: b.name):
+    for bee in sorted(catalog.bees.values(), key=lambda b: b.name):
         species.addItem(bee.name, bee.id)
     species.completer().setFilterMode(Qt.MatchContains)
-    species.setCurrentText(BEES[original.species].name if original else "Basic Bee")
+    if original:
+        species.setCurrentText(catalog.bees[original.species].name)
     grid.addRow("Bee", species)
     level = QSpinBox()
     level.setRange(0, 99)
@@ -154,7 +156,7 @@ def edit_cell(parent, cell):
     grid.addRow("Level", level)
     gifted = choice(["Unknown", "Gifted", "Standard"])
     grid.addRow("Gifted", gifted)
-    mutation = choice(["Unknown", "None"] + sorted({c.mutation for c in COMBOS.values() if c.mutation}))
+    mutation = choice(["Unknown", "None"] + sorted({c.mutation for c in catalog.combos.values() if c.mutation}))
     mutation.setEditable(True)
     grid.addRow("Mutation", mutation)
     beequip = QLineEdit()
@@ -170,7 +172,7 @@ def edit_cell(parent, cell):
             item.setEnabled(state.currentText() == "Occupied")
 
     def reset():
-        current = original if original and species.currentText() == BEES[original.species].name else None
+        current = original if original and species.currentText() == catalog.bees[original.species].name else None
         level.setValue((current.level or 0) if current else 0)
         gifted.setCurrentIndex({None: 0, True: 1, False: 2}[current.gifted if current else None])
         mutation.setCurrentText(current.mutation if current else "Unknown")
@@ -203,14 +205,37 @@ def edit_cell(parent, cell):
         return result[0]
 
 
+def bee_details(parent, bee):
+    catalog = parent.STORE.CATALOG
+    dialog = Dialog(parent, catalog.bees[bee.species].name, 475)
+    traits = catalog.traits[bee.species]
+    dialog.BOX.addWidget(portrait(bee.species, catalog=catalog))
+    grid = form(dialog.BOX)
+    grid.addRow("Abilities", label(", ".join(traits.abilities_for(bee)) or "None", wrap=True))
+    grid.addRow("Passives", label(", ".join(traits.passives) or "None", wrap=True))
+    if traits.gifted_ability and not bee.gifted:
+        grid.addRow("Requires Gifted", label(traits.gifted_ability))
+    if traits.beequip:
+        grid.addRow(traits.beequip.item, label(", ".join(traits.beequip.abilities), wrap=True))
+    status = {True: "Gifted", False: "Standard", None: "Gifted unknown"}[bee.gifted]
+    dialog.BOX.addWidget(label(f"Gifted hive bonus   ·   {status}", "heading"))
+    for bonus in traits.gifted_bonus:
+        dialog.BOX.addWidget(label(bonus.display()))
+    dialog.BOX.addWidget(label("Only confirmed Gifted bees count. A bonus applies once per species.", "muted", True))
+    dialog.exec()
+
+
 def show_report(parent, hive):
     dialog = Dialog(parent, "Hive summary", 470)
     box = scroll(dialog.BOX)
-    for key, value in overview(hive).items():
+    for key, value in overview(hive, parent.STORE.CATALOG).items():
         if isinstance(value, dict):
             box.addWidget(label(key, "heading"))
+            if not value:
+                box.addWidget(label("None recorded", "muted"))
             for name, count in value.most_common():
-                box.addWidget(label(f"{name}   {count}", "muted"))
+                text = name if key == "Gifted hive bonuses" else f"{name}   {count}"
+                box.addWidget(label(text, "muted", True))
         else:
             box.addWidget(label(f"{key}   {value}"))
     box.addStretch()
@@ -219,6 +244,7 @@ def show_report(parent, hive):
 
 
 def render_hive(window, parent):
+    catalog = window.STORE.CATALOG
     profile = window.STORE.PROFILE
     hive = profile.hive
     if window.QUEST_LINK:
@@ -231,10 +257,10 @@ def render_hive(window, parent):
     title.addWidget(label("Hive layout", "heading"))
     title.addStretch()
     title.addWidget(Button("Summary", lambda: show_report(window, hive)))
-    stats = overview(hive)
+    stats = overview(hive, catalog)
     board.addWidget(label("     ".join(f"{k}   {stats[k]}" for k in ("Bees", "Gifted", "Avg. level")), "muted"))
     window.INDEX = min(window.INDEX, len(hive.cells) - 1)
-    canvas = HiveMap(hive, profile.levels, window.INDEX, window.HIGHLIGHTS)
+    canvas = HiveMap(hive, profile.levels, window.INDEX, window.HIGHLIGHTS, catalog)
     board.addWidget(canvas, 1)
     legend = row(board, 7)
     legend.addWidget(label("★  Gifted   ", "muted"))
@@ -254,7 +280,7 @@ def render_hive(window, parent):
 
     def edit(i):
         window.INDEX = i
-        changed = edit_cell(window, hive.cells[i])
+        changed = edit_cell(window, hive.cells[i], catalog)
         if changed is not None and changed != hive.cells[i]:
             updated = hive.model_copy(deep=True)
             updated.cells[i] = changed
@@ -273,8 +299,8 @@ def render_hive(window, parent):
         top.addWidget(label("Selected bee", "heading"), 1)
         if bee:
             top.addWidget(label({True: "★ Gifted", False: "Standard", None: "Gifted unknown"}[bee.gifted], "muted"))
-            info.addWidget(portrait(bee.species))
-            data = BEES[bee.species]
+            info.addWidget(portrait(bee.species, catalog=catalog))
+            data = catalog.bees[bee.species]
             grid = form(info)
             for name, value in (("Name", data.name), ("Level", bee.level or "Unknown"), ("Rarity", data.rarity),
                                 ("Color", data.color), ("Mutation", bee.mutation), ("Beequip", bee.beequip)):
@@ -290,6 +316,8 @@ def render_hive(window, parent):
         info.addStretch()
         buttons = row(info)
         buttons.addWidget(Button("Edit Bee" if bee else "Add Bee", lambda: edit(i), True))
+        if bee:
+            buttons.addWidget(Button("Details", lambda: bee_details(window, bee)))
         buttons.addWidget(Button("Preview Changes", lambda: preview(window)))
         buttons.addStretch()
         info.parentWidget().show()
@@ -329,8 +357,8 @@ def preview(window):
     maps = row(dialog.BOX)
     left = panel(maps, "Saved hive", 1)
     right = panel(maps, "Draft · drag to swap", 1)
-    left.addWidget(HiveMap(saved, store.PROFILE.levels, None), 1)
-    canvas = HiveMap(draft, store.PROFILE.levels, window.INDEX)
+    left.addWidget(HiveMap(saved, store.PROFILE.levels, None, catalog=store.CATALOG), 1)
+    canvas = HiveMap(draft, store.PROFILE.levels, window.INDEX, catalog=store.CATALOG)
     right.addWidget(canvas, 1)
     status = label("", "muted", True)
     dialog.BOX.addWidget(status)
@@ -361,7 +389,7 @@ def preview(window):
             message(dialog, "Swap bees", str(error))
 
     def edit(i):
-        cell = edit_cell(dialog, draft.cells[i])
+        cell = edit_cell(dialog, draft.cells[i], store.CATALOG)
         if cell:
             draft.cells[i] = cell
             update()

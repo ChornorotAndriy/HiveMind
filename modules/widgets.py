@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (
     QScrollArea, QVBoxLayout, QWidget, QFileDialog
 )
 
-from .models import BEES, IMAGES
+from .models import BUNDLED, IMAGES
 
 
 STYLE = """
@@ -106,17 +106,21 @@ def form(parent):
 
 
 @lru_cache(maxsize=46)
-def picture(bee):
-    return QPixmap(str(IMAGES / BEES[bee].file))
+def load_picture(file):
+    return QPixmap(str(IMAGES / file))
 
 
-def portrait(bee, width=104, height=76):
+def picture(bee, catalog=BUNDLED):
+    return load_picture(catalog.bees[bee].file)
+
+
+def portrait(bee, width=104, height=76, catalog=BUNDLED):
     item = label("")
-    pix = picture(bee)
+    pix = picture(bee, catalog)
     if not pix.isNull():
         item.setPixmap(pix.scaled(width, height, Qt.KeepAspectRatio, Qt.SmoothTransformation))
     else:
-        item.setText(BEES[bee].name)
+        item.setText(catalog.bees[bee].name)
     item.setAlignment(Qt.AlignCenter)
     return item
 
@@ -219,14 +223,14 @@ def message(parent, title, text, confirm=None):
     return dialog.exec() == QDialog.Accepted
 
 
-def pick_file(parent, title, pattern, saving=False):
+def pick_file(parent, title, pattern, saving=False, filename="HiveMind.json"):
     dialog = QFileDialog(parent, title, "", pattern)
     dialog.setOption(QFileDialog.DontUseNativeDialog)
     dialog.setLocale(QLocale(QLocale.English))
     if saving:
         dialog.setAcceptMode(QFileDialog.AcceptSave)
         dialog.setDefaultSuffix("json")
-        dialog.selectFile("HiveMind.json")
+        dialog.selectFile(filename)
     else:
         dialog.setFileMode(QFileDialog.ExistingFile)
     if dialog.exec():
