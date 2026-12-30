@@ -5,8 +5,8 @@ from threading import Event
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QCheckBox, QPlainTextEdit
 
-from .hive import HiveMap
-from .matches import fits
+from .hive import HiveMap, quest_warning
+from .matches import fits, quest_conflicts
 from .planner import MODES, active_layouts, compare_hives, cost_text, find_plans, recalculate
 from .widgets import Button, Dialog, choice, label, message, panel, row, scroll
 
@@ -65,7 +65,7 @@ def find_best(window, key=None, previous=None):
     dialog.BOX.addWidget(mode)
     explanation = label("", "muted", True)
     dialog.BOX.addWidget(explanation)
-    goals = [(q, g) for q in profile.quests for g in q.goals if g.left and g.combo]
+    goals = [(q, g) for q, g in profile.pending_goals() if g.combo and g.discovery]
     quests = choice([f"{q.npc} · {q.name} · {catalog.combos[g.combo].name}" for q, g in goals])
     quests.setCurrentIndex(next((n for n, (_, g) in enumerate(goals) if g.combo == key), 0))
     dialog.BOX.addWidget(quests)
@@ -180,10 +180,9 @@ def review(window, result, expected):
         if option.conflicts:
             notes.append("Shared bees   ·   " + names(option.conflicts) + ". Confirm the active layout in game.")
         affected = {plan.target, *option.lost, *option.conflicts, *option.added}
-        for quest in profile.quests:
-            for goal in quest.goals:
-                if goal.left and goal.combo in affected:
-                    lines.append(f"{quest.name} · {goal.title} · {goal.left:,} left")
+        for quest, goal in profile.pending_goals():
+            if goal.combo in affected:
+                lines.append(f"{quest.npc} · {quest.name} · {goal.title} · {goal.remaining}")
         if not plan.steps:
             notes.append("Already matches. Verify activation in game.")
         if profile.swappers is not None and profile.swappers < len(plan.steps):
@@ -325,7 +324,12 @@ def steps(window):
             text = "Confirm only after the swap in game. Each confirmation uses one item and cannot be undone."
             if lost:
                 text = "Breaks   ·   " + ", ".join(lost) + "\n\n" + text
-            warning.setText(text if current else "Preview only. Go to the current step to confirm.")
+            if not current:
+                text = "Preview only. Go to the current step to confirm."
+            conflicts = quest_conflicts(store.PROFILE, catalog, after, hive)
+            if conflicts:
+                text = "Quest conflict\n" + "\n".join(msg for msg, _ in conflicts) + "\n\n" + text
+            warning.setText(text)
         canvas.viewport().update()
         prev.setEnabled(index > 0)
         nxt.setEnabled(index + 1 < count or index < plan.done)
@@ -348,6 +352,9 @@ def steps(window):
             if message(dialog, "Finish Plan", "Clear the saved return path and keep the current hive?", "Finish"):
                 store.stop_plan(plan, True)
                 dialog.accept()
+            return
+        conflicts = quest_conflicts(store.PROFILE, catalog, plan.at(index + 1))
+        if conflicts and not quest_warning(dialog, store, conflicts, "Confirm Swap"):
             return
         try:
             updated = store.confirm_swap(plan)

@@ -84,7 +84,7 @@ def conflicts(results, key, selected):
 
 
 def filter_combos(profile, catalog, results, mode, query="", pattern=None):
-    needed = {goal.combo for quest in profile.quests for goal in quest.goals if goal.left}
+    needed = {goal.combo for _, goal in profile.pending_goals()}
     reserved = {i for state in profile.combos.values() for positions in state.active for i in positions}
     for key, combo in catalog.combos.items():
         if pattern and shape(combo) != pattern:
@@ -129,3 +129,21 @@ def fits(hive, combo, positions):
     return (tuple(positions) in translations(len(hive.cells), offsets)
             and all(reason(hive.cells[i], req, combo.mutation) == "Matches"
                     for i, req in zip(positions, combo.cells)))
+
+
+def quest_conflicts(profile, catalog, after, before=None):
+    before = before or profile.hive
+    warnings = []
+    for quest, goal in profile.pending_goals():
+        if not goal.combo:
+            continue
+        combo = catalog.combos[goal.combo]
+        state = profile.combos.get(goal.combo)
+        active = state.active if state else []
+        positions = next((p for p in active if fits(before, combo, p) and not fits(after, combo, p)), None)
+        if not positions:
+            positions = next((p.positions for p in layouts(before, combo) if p.status == "Match"), None)
+            if not positions or any(p.status == "Match" for p in layouts(after, combo)):
+                continue
+        warnings.append((f"{quest.npc} · {quest.name} · {combo.name} · {goal.title} · {goal.remaining}", positions))
+    return warnings

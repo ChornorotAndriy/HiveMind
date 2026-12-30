@@ -8,7 +8,7 @@ from .analysis import hive_type, overview, sources
 from .matches import scan
 from .models import BUNDLED, Bee, Cell
 from .planner import Plan, cost_text, draft_steps
-from .widgets import Button, Dialog, choice, form, label, layout, message, mix, panel, picture, portrait, row
+from .widgets import Button, Dialog, choice, form, label, layout, message, mix, panel, picture, portrait, row, scroll
 
 
 class HiveMap(QGraphicsView):
@@ -140,6 +140,30 @@ class HiveMap(QGraphicsView):
 
     def wheelEvent(self, event):
         event.ignore()
+
+
+def quest_warning(parent, store, warnings, action):
+    dialog = Dialog(parent, "Quest conflict", 520)
+    dialog.BOX.addWidget(label("This combo is still needed for an unfinished quest.", "gold", True))
+    cards = scroll(dialog.BOX)
+
+    def show(positions):
+        view = Dialog(dialog, "Current Hive", 390)
+        canvas = HiveMap(store.PROFILE.hive, store.PROFILE.levels, None, positions, store.CATALOG)
+        canvas.setEnabled(False)
+        view.BOX.addWidget(canvas, 1)
+        view.BOX.addWidget(Button("Close", view.accept))
+        view.resize(460, 560)
+        view.exec()
+
+    for text, positions in warnings:
+        line = row(cards)
+        line.addWidget(label(text, wrap=True), 1)
+        line.addWidget(Button("View Hive", lambda p=positions: show(p)))
+    cards.addStretch()
+    dialog.actions(action, lambda: None)
+    dialog.resize(640, 320)
+    return dialog.exec()
 
 
 def edit_cell(parent, cell, catalog):

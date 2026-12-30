@@ -159,11 +159,10 @@ def compare_hives(profile, after, catalog):
     for title, keys in (("New matches", now - had), ("Lost matches", had - now)):
         if keys:
             lines.append(title + "   " + ", ".join(sorted(catalog.combos[k].name for k in keys)))
-    for quest in profile.quests:
-        for goal in quest.goals:
-            if goal.left and goal.combo and (goal.combo in had ^ now or catalog.combos[goal.combo].name in lost):
-                status = "Match available" if goal.combo in now else "No match"
-                lines.append(f"{quest.name} · {goal.title} · {status} · {goal.left:,} left")
+    for quest, goal in profile.pending_goals():
+        if goal.combo and (goal.combo in had ^ now or catalog.combos[goal.combo].name in lost):
+            status = "Match available" if goal.combo in now else "No match"
+            lines.append(f"{quest.npc} · {quest.name} · {goal.title} · {status} · {goal.remaining}")
     pair = profile.amulets
     if pair and pair.equipped:
         stats = pair.current if pair.equipped == "Current" else pair.proposed
@@ -258,10 +257,10 @@ def find_plans(profile, catalog, key, mode=MODES[0], required=(), cancelled=None
         return result.incomplete
 
     if mode == "Discover for Quest":
-        if not any(g.combo == key and g.left for q in profile.quests for g in q.goals):
-            return Search(missing=["Choose a combo linked to an unfinished quest objective."])
         if key in profile.combos and profile.combos[key].discovered:
             return Search(missing=["Already discovered. Use My Bees Only to rebuild this layout."])
+        if not any(g.combo == key for _, g in profile.pending_goals()):
+            return Search(missing=["Choose a combo linked to an unfinished quest objective."])
     targets = [selected]
     if mode == "Match Rune":
         targets = [c for c in catalog.data.combos if shape(c) == shape(selected)]

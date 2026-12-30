@@ -9,12 +9,11 @@ from PySide6.QtCore import Qt, QLocale
 from PySide6.QtGui import QFont, QImageReader, QKeySequence, QPixmap, QShortcut
 from PySide6.QtWidgets import QApplication, QFrame, QLineEdit, QSpinBox, QWidget, QComboBox
 
-from .analysis import placement
 from .amulets import render_amulets
-from .hive import render_hive
+from .hive import quest_warning, render_hive
 from .catalog_dialog import game_data
 from .combos import render_combo
-from .matches import layouts
+from .matches import layouts, quest_conflicts
 from .models import Goal, Profile
 from .quests import render_quests
 from .stats import render_stats
@@ -84,18 +83,8 @@ class Window(QWidget):
     def save_hive(self, updated, *, discard=False):
         profile = self.STORE.PROFILE
         combos = profile.checked_combos(updated, self.STORE.CATALOG)
-        warnings = []
-        for quest in profile.quests:
-            for goal in quest.goals:
-                if not goal.combo or not goal.left:
-                    continue
-                combo = self.STORE.CATALOG.combos[goal.combo]
-                old = placement(profile.hive, combo)
-                new = placement(updated, combo)
-                if old and all(s == "Matches" for _, s in old) and not (new and all(s == "Matches" for _, s in new)):
-                    warnings.append(f"{quest.name} · {combo.name} · {goal.left:,} left")
-        if warnings and not message(self, "Quest conflict", "This change breaks a possible match.\n\n" +
-                                    "\n".join(warnings), "Save Anyway"):
+        warnings = quest_conflicts(profile, self.STORE.CATALOG, updated)
+        if warnings and not quest_warning(self, self.STORE, warnings, "Save Anyway"):
             self.render()
             return False
         self.refresh_highlights(updated)
@@ -120,7 +109,7 @@ class Window(QWidget):
         profile = self.STORE.PROFILE
         for i, title in enumerate(PAGES):
             if i == 1:
-                title += f"     {sum(q.active for q in profile.quests)}"
+                title += f"     {sum(q.active(profile.combos) for q in profile.quests)}"
             sidebar.addWidget(Button(title, lambda p=i: self.open_page(p), self.PAGE == i, True))
         sidebar.addStretch()
         sidebar.addWidget(Button("Settings", self.settings, nav=True))

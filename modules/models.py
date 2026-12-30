@@ -14,6 +14,9 @@ LOCAL_ASSETS = (Path(sys.executable).parent if getattr(sys, "frozen", False) els
 IMAGES = LOCAL_ASSETS / "bees"
 Goal = Literal["Mixed", "Blue", "Red", "White", "Undecided"]
 Priority = Literal["Quests", "Gathering", "Conversion", "Combat"]
+ObjectiveType = Literal["Auto", "Pollen", "Goo", "Tokens", "Ability", "Mob", "Item", "Action", "Challenge",
+                        "Rune", "Anomaly", "Discover combo", "Use combo", "Manual"]
+FlowerColor = Literal["Blue", "Red", "White"]
 
 
 def new_id():
@@ -80,14 +83,36 @@ class Hive(Record):
 
 
 class Objective(Record):
+    id: Text = Field(default_factory=new_id)
     title: Text
     current: int = Field(ge=0)
     target: int = Field(gt=0)
     combo: str | None = None
+    kind: ObjectiveType = "Auto"
+    field: Text | None = None
+    color: FlowerColor | None = None
+    priority: int = Field(default=1, ge=1, le=3)
+    rounded: bool = False
 
     @property
     def left(self):
         return max(0, self.target - self.current)
+
+    @property
+    def remaining(self):
+        if self.rounded and not self.left:
+            return "Verify exact progress"
+        return ("~" if self.rounded else "") + f"{self.left:,} left"
+
+    @property
+    def discovery(self):
+        return self.kind == "Discover combo" or (self.kind == "Auto" and self.title.casefold().startswith("discover"))
+
+    def pending(self, combos):
+        state = combos.get(self.combo)
+        if self.discovery and self.target == 1 and state and state.discovered:
+            return False
+        return bool(self.left or self.rounded)
 
 
 class Quest(Record):
@@ -95,10 +120,44 @@ class Quest(Record):
     npc: Text
     name: Text
     goals: list[Objective] = Field(min_length=1)
+    chain: str = ""
+    season: str = ""
+    stage: int = Field(default=1, ge=1)
+    run: int = Field(default=1, ge=1)
+    turned_in: bool = False
+
+    def active(self, combos):
+        return not self.turned_in and any(g.pending(combos) for g in self.goals)
 
     @property
-    def active(self):
-        return any(goal.left for goal in self.goals)
+    def series(self):
+        return self.npc.casefold(), (self.chain or self.name).casefold(), self.season.casefold(), self.run
+
+
+class FieldRun(Record):
+    minutes: int = Field(gt=0, le=1440)
+    pollen: int | None = Field(default=None, ge=0)
+    blue: int | None = Field(default=None, ge=0)
+    red: int | None = Field(default=None, ge=0)
+    white: int | None = Field(default=None, ge=0)
+    goo: int | None = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def check_totals(self):
+        values = (self.red, self.blue, self.white)
+        if self.pollen is None and self.goo is None and all(x is None for x in values):
+            raise ValueError("Enter at least one measured amount.")
+        if self.pollen is not None and sum(x or 0 for x in values) > self.pollen:
+            raise ValueError("Colored pollen cannot exceed total pollen.")
+        return self
+
+
+class RouteSettings(Record):
+    access: dict[str, bool] = Field(default_factory=dict)
+    location: Text | None = None
+    minutes: int = Field(default=15, ge=1, le=1440)
+    travel: int = Field(default=0, ge=0, le=1440)
+    samples: dict[str, FieldRun] = Field(default_factory=dict)
 
 
 class HoneyEntry(Record):
@@ -144,10 +203,18 @@ class Profile(Record):
     swappers: int | None = Field(default=None, ge=0)
     levels: bool = True
     hive: Hive = Field(default_factory=Hive)
+    route: RouteSettings = Field(default_factory=RouteSettings)
     combos: dict[str, ComboState] = Field(default_factory=dict)
     quests: list[Quest] = Field(default_factory=list)
     entries: list[HoneyEntry] = Field(default_factory=list)
     amulets: Amulets | None = None
+
+    def pending_goals(self):
+        for quest in self.quests:
+            if not quest.turned_in:
+                for goal in quest.goals:
+                    if goal.pending(self.combos):
+                        yield quest, goal
 
     def checked_combos(self, hive, catalog):
         states = {}
@@ -179,10 +246,19 @@ class Profile(Record):
                 if not occupied.isdisjoint(positions):
                     raise ValueError("A bee cannot be active in two combos.")
                 occupied.update(positions)
+        fields = set(self.route.access) | set(self.route.samples)
+        if self.route.location:
+            fields.add(self.route.location)
         for quest in self.quests:
+            if len({g.id for g in quest.goals}) != len(quest.goals):
+                raise ValueError("Duplicate objective ID.")
             for goal in quest.goals:
+                if goal.field:
+                    fields.add(goal.field)
                 if goal.combo is not None and goal.combo not in catalog.combos:
                     raise ValueError(f"{quest.name}: unknown combo {goal.combo}.")
+        if fields - catalog.fields.keys():
+            raise ValueError("The catalog is missing a field used by your quests or route.")
         if len({q.id for q in self.quests}) != len(self.quests):
             raise ValueError("Duplicate quest ID.")
         if len({e.hour for e in self.entries}) != len(self.entries):
