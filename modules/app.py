@@ -66,7 +66,12 @@ class Window(QWidget):
 
     def change(self, *, discard=False, **changes):
         profile = self.STORE.PROFILE.model_copy(update=changes)
-        self.STORE.save(profile, discard=discard)
+        step = None
+        if changes and changes.keys() <= {"amulets", "equipped_amulets", "priority", "goal"}:
+            plan, stale = self.STORE.plan()
+            if plan and not stale:
+                step = (plan, plan)
+        self.STORE.save(profile, discard=discard, step=step)
         self.render()
 
     def refresh_highlights(self, hive):

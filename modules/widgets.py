@@ -1,3 +1,4 @@
+import re
 from functools import lru_cache
 
 from PySide6.QtCore import Qt, QVariantAnimation, QLocale, QRectF, QDir
@@ -62,11 +63,18 @@ QLabel#title, QLabel#brand, QLabel#heading { font-weight: 500; }
 """
 
 
+def soft_breaks(text):
+    def split(match):
+        word = match.group()
+        return "\u200b".join(word[i:i + 12] for i in range(0, len(word), 12))
+    return re.sub(r"\S{24,}", split, text)
+
+
 def label(text, role="", wrap=False):
     item = QLabel()
     item.setTextFormat(Qt.PlainText)
     item.setObjectName(role)
-    item.setText(str(text))
+    item.setText(soft_breaks(str(text)) if wrap else str(text))
     item.setWordWrap(wrap)
     return item
 
@@ -232,7 +240,7 @@ class Dialog(QDialog):
         try:
             save()
         except (ValueError, OSError) as error:
-            self.ERROR.setText(str(error)[:250])
+            self.ERROR.setText(soft_breaks(str(error)[:250]))
             self.ERROR.show()
             self.adjustSize()
             return
