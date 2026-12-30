@@ -2,6 +2,7 @@ import re
 from collections import Counter
 from datetime import datetime, timedelta
 from decimal import Decimal, localcontext
+from typing import NamedTuple
 
 from .matches import layouts
 from .models import BUNDLED
@@ -156,22 +157,38 @@ def swap_plan(before, after):
     return steps
 
 
+class StatKey(NamedTuple):
+    name: str
+    unit: str
+    condition: str = ""
+
+    @property
+    def scope(self):
+        for color in ("blue", "red", "white", "colorless"):
+            if color in self.name.split():
+                return color
+        return ""
+
+
 def parse_stats(text: str):
     stats = {}
     for line in text.splitlines():
         if not line.strip():
             continue
-        match = re.fullmatch(r"([+×x-]?)(\d+(?:[.,]\d+)?)(%?)\s+(.+)", line.strip())
+        match = re.fullmatch(r"([+×xX-]?)(\d+(?:[.,]\d+)?)(%?)\s+(.+)", line.strip())
         if match:
             sign, raw, percent, label = match.groups()
-            unit = "×" if sign in ("x", "×") else percent or "+"
+            unit = "×" if sign in ("x", "X", "×") else percent or "+"
+            if unit == "×" and percent:
+                raise ValueError("Use either a multiplier or a percentage.")
             value = Decimal(raw.replace(",", ".")) * (-1 if sign == "-" else 1)
         elif line.strip().casefold().startswith("passive:"):
             unit, value, label = "passive", 1, line.split(":", 1)[1].strip()
         else:
             raise ValueError(f"Check this line: {line.strip()}. Use +10% Blue Pollen or Passive: Pop Star.")
-        key = (label.strip().casefold(), unit)
-        if key in stats or not key[0]:
+        name, _, condition = " ".join(label.casefold().split()).partition("[")
+        key = StatKey(name.strip(), unit, condition.rstrip("]").strip())
+        if key in stats or not key.name:
             raise ValueError(f"Missing or repeated stat: {label}")
         stats[key] = (value, line.strip())
     if not stats:
@@ -179,14 +196,20 @@ def parse_stats(text: str):
     return stats
 
 
+def comparison_keys(old, new):
+    return sorted(old.keys() | new.keys(), key=lambda k: (k.unit != "passive", k in new, k in old, k))
+
+
 def compare(pair):
     old, new = parse_stats(pair.current), parse_stats(pair.proposed)
     rows = []
     lost = False
-    for key in sorted(old.keys() | new.keys(), key=lambda k: (k[1] != "passive", k)):
-        name, unit = key
+    for key in comparison_keys(old, new):
+        name, unit = key.name, key.unit
         a, b = old.get(key), new.get(key)
-        if not a or not b:
+        if pair.proposed_family and pair.proposed_family != pair.family:
+            delta = "Separate"
+        elif not a or not b:
             delta = ("Gained" if b else "Lost") if pair.complete else "Unknown"
             if not b and unit == "passive" and name == pair.pinned.strip().casefold():
                 lost = True
@@ -194,9 +217,11 @@ def compare(pair):
             delta = "Unchanged"
         else:
             diff = b[0] - a[0]
-            delta = f"{diff:+f}" + {"%": " pp", "×": "×", "+": ""}[unit]
+            delta = f"{diff:+f}" + {"%": " pp", "×": "×", "+": ""}[unit] if diff else "Unchanged"
         rows.append((a[1] if a else "—", b[1] if b else "—", delta))
-    if not pair.complete:
+    if pair.proposed_family and pair.proposed_family != pair.family:
+        note = "Needs Review · Different families can be equipped together."
+    elif not pair.complete:
         note = "Needs Review · The comparison is incomplete."
     elif lost:
         note = f"Keep Current · You would lose your pinned {pair.pinned} passive."
@@ -205,17 +230,76 @@ def compare(pair):
     return note, rows
 
 
-def range_warnings(pair, catalog):
+def stat_names(stat):
+    if stat.stat == "Red/Colorless/Blue Bee Attack":
+        return ("Red Bee Attack", "Colorless Bee Attack", "Blue Bee Attack")
+    return (stat.stat,)
+
+
+def tier_ranges(item, catalog):
     units = {"percent": "%", "multiplier": "×", "flat": "+"}
     bounds = {}
     for tier in catalog.book.amulets:
-        if tier.name == pair.family:
-            for stat in tier.ranges:
-                key = (stat.stat.casefold(), units[stat.unit])
-                bounds.setdefault(key, []).append((Decimal(str(stat.min)), Decimal(str(stat.max))))
+        if tier.name != item.family or (item.tier and tier.tier != item.tier):
+            continue
+        for stat in tier.ranges:
+            for name in stat_names(stat):
+                key = StatKey(name.casefold(), units[stat.unit])
+                bounds.setdefault(key, []).append(stat)
+        for name in tier.passives:
+            bounds[StatKey(name.casefold(), "passive")] = []
+    return bounds
+
+
+def in_range(key, value, bounds):
+    if key.name == "monster respawn time":
+        value = -value
+    return key in bounds and (key.unit == "passive" or any(
+        Decimal(str(s.min)) <= value <= Decimal(str(s.max)) for s in bounds[key]))
+
+
+def card_warnings(item, stats, bounds, catalog, complete):
     warnings = []
-    for role, text in (("Current", pair.current), ("New", pair.proposed)):
-        for key, (value, raw) in parse_stats(text).items():
-            if key in bounds and not any(low <= value <= high for low, high in bounds[key]):
-                warnings.append(f"{role} · {raw} is outside all reported {pair.family} ranges.")
+    count = sum(k.unit == "passive" for k in stats)
+    if item.family == "Star":
+        if item.tier == "Diamond" and count > 1:
+            warnings.append("Diamond Star allows at most one passive.")
+        elif count > 2 or (item.tier == "Supreme" and not count and complete):
+            warnings.append("Supreme Star needs one or two passives.")
+    for key, (value, raw) in stats.items():
+        if key not in bounds:
+            warnings.append(f"{raw} has no matching entry for {item.name}.")
+        elif not in_range(key, value, bounds):
+            warnings.append(f"{raw} is outside the reported range for {item.name}.")
+    if not item.tier and not warnings and len(stats) > 1:
+        tiers = [t.tier for t in catalog.book.amulets if t.name == item.family and t.tier]
+        for tier in tiers:
+            if item.family == "Star" and tier == "Diamond" and count > 1:
+                continue
+            limits = tier_ranges(item.model_copy(update={"tier": tier}), catalog)
+            if all(in_range(key, value, limits) for key, (value, _) in stats.items()):
+                break
+        else:
+            if tiers:
+                warnings.append(f"No single {item.family} tier matches all these stats. Check the tier and values.")
     return warnings
+
+
+def range_warnings(pair, catalog):
+    warnings = []
+    for role in ("Current", "New"):
+        item = pair.side(role)
+        errors = card_warnings(item, parse_stats(item.stats), tier_ranges(item, catalog), catalog, pair.complete)
+        warnings.extend(f"{role} · {error}" for error in errors)
+    return warnings
+
+
+def equipped_stats(profile, catalog):
+    for item in profile.equipped_amulets.values():
+        bounds = tier_ranges(item, catalog)
+        stats = parse_stats(item.stats)
+        if card_warnings(item, stats, bounds, catalog, True):
+            continue
+        for key, (value, raw) in stats.items():
+            if not any(s.source for s in bounds[key]):
+                yield item, key, value, raw

@@ -8,6 +8,7 @@ from .analysis import hive_type, overview, sources
 from .matches import scan
 from .models import BUNDLED, Bee, Cell
 from .planner import Plan, cost_text, draft_steps
+from .suggestions import suggestions
 from .widgets import Button, Dialog, choice, form, label, layout, message, mix, panel, picture, portrait, row, scroll
 
 
@@ -336,6 +337,40 @@ def show_report(parent, hive):
     dialog.exec()
 
 
+def show_suggestions(window):
+    profile, catalog = window.STORE.PROFILE, window.STORE.CATALOG
+    dialog = Dialog(window, "Hive suggestions", 600)
+    dialog.BOX.addWidget(label("Each suggestion is checked against your current hive. Preview changes before replacing a bee.", "muted", True))
+    cards = scroll(dialog.BOX)
+    def locate(position):
+        window.INDEX = position
+        window.HIGHLIGHTS = []
+        dialog.accept()
+        window.render()
+
+    options = suggestions(profile, catalog)
+    if not options:
+        text = "Add bees to your hive first." if not any(c.bee for c in profile.hive.cells) else "No suitable changes for the current hive."
+        panel(cards).addWidget(label(text, "muted", True))
+    for item in options:
+        box = panel(cards)
+        top = row(box)
+        top.addWidget(label(item.title, "heading", True), 1)
+        top.addWidget(Button("Show in Hive", lambda i=item.position: locate(i)))
+        box.addWidget(label(item.reason, "", True))
+        loss = ", ".join(item.losses) or "No confirmed bonuses or sources lost"
+        box.addWidget(label("Tradeoff   ·   " + loss, "error" if item.losses else "muted", True))
+        box.addWidget(label("Quests   ·   " + (", ".join(item.quests) or "No known change"), "muted", True))
+    if profile.equipped_amulets:
+        box = panel(cards, "Equipped amulets")
+        for item in profile.equipped_amulets.values():
+            box.addWidget(label(item.name, "gold"))
+            box.addWidget(label(item.stats, "muted", True))
+    cards.addStretch()
+    dialog.resize(600, 540)
+    dialog.exec()
+
+
 def render_hive(window, parent):
     catalog = window.STORE.CATALOG
     profile = window.STORE.PROFILE
@@ -349,12 +384,14 @@ def render_hive(window, parent):
     title = row(board)
     title.addWidget(label("Hive layout", "heading"))
     title.addStretch()
-    if window.STORE.plan()[0]:
-        from .plan_dialog import steps
-        title.addWidget(Button("Resume Plan", lambda: steps(window)))
+    title.addWidget(Button("Suggestions", lambda: show_suggestions(window)))
     title.addWidget(Button("Summary", lambda: show_report(window, hive)))
     stats = overview(hive, catalog)
-    board.addWidget(label("     ".join(f"{k}   {stats[k]}" for k in ("Bees", "Gifted", "Avg. level")), "muted"))
+    counts = row(board)
+    counts.addWidget(label("     ".join(f"{k}   {stats[k]}" for k in ("Bees", "Gifted", "Avg. level")), "muted"), 1)
+    if window.STORE.plan()[0]:
+        from .plan_dialog import steps
+        counts.addWidget(Button("Resume Plan", lambda: steps(window)))
     window.INDEX = min(window.INDEX, len(hive.cells) - 1)
     active = {i for state in profile.combos.values() for positions in state.active for i in positions}
     canvas = HiveMap(hive, profile.levels, window.INDEX, window.HIGHLIGHTS, catalog, active)

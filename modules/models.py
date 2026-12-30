@@ -173,13 +173,32 @@ class HoneyEntry(Record):
         return self
 
 
+class Amulet(Record):
+    family: Text
+    tier: str = ""
+    stats: Text
+
+    @property
+    def name(self):
+        return f"{self.tier} {self.family}".strip()
+
+
 class Amulets(Record):
     family: Text
     current: Text
     proposed: Text
+    current_tier: str = ""
+    proposed_tier: str = ""
+    proposed_family: str = ""
+    threshold: int = Field(default=5, ge=0, le=100)
     pinned: str = ""
     complete: bool = True
     equipped: Literal["Current", "New"] | None = None
+
+    def side(self, role):
+        if role == "Current":
+            return Amulet(family=self.family, tier=self.current_tier, stats=self.current)
+        return Amulet(family=self.proposed_family or self.family, tier=self.proposed_tier, stats=self.proposed)
 
 
 class ComboState(Record):
@@ -208,6 +227,14 @@ class Profile(Record):
     quests: list[Quest] = Field(default_factory=list)
     entries: list[HoneyEntry] = Field(default_factory=list)
     amulets: Amulets | None = None
+    equipped_amulets: dict[str, Amulet] = Field(default_factory=dict)
+
+    def equip(self, role):
+        if not self.amulets.complete:
+            raise ValueError("Complete the comparison before saving a choice.")
+        item = self.amulets.side(role)
+        pair = self.amulets.model_copy(update={"equipped": role})
+        return dict(amulets=pair, equipped_amulets={**self.equipped_amulets, item.family: item})
 
     def pending_goals(self):
         for quest in self.quests:
@@ -233,6 +260,9 @@ class Profile(Record):
     @model_validator(mode="after")
     def check_data(self, info: ValidationInfo):
         catalog = info.context or BUNDLED
+        if self.amulets and self.amulets.equipped and self.amulets.complete:
+            item = self.amulets.side(self.amulets.equipped)
+            self.equipped_amulets.setdefault(item.family, item)
         if self.catalog_version != catalog.version:
             raise ValueError("Unsupported catalog_version.")
         self.hive.check_catalog(catalog)

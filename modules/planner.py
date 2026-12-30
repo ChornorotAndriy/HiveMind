@@ -9,6 +9,7 @@ from pydantic import Field
 from .analysis import overview, swap_plan
 from .matches import fits, reason, scan, shape, translations
 from .models import Hive, Record
+from .ratings import evaluate
 
 
 MODES = ("My Bees Only", "Discover for Quest", "Keep Active Combos", "Match Rune")
@@ -163,10 +164,13 @@ def compare_hives(profile, after, catalog):
         if goal.combo and (goal.combo in had ^ now or catalog.combos[goal.combo].name in lost):
             status = "Match available" if goal.combo in now else "No match"
             lines.append(f"{quest.npc} · {quest.name} · {goal.title} · {status} · {goal.remaining}")
-    pair = profile.amulets
-    if pair and pair.equipped:
-        stats = pair.current if pair.equipped == "Current" else pair.proposed
-        lines.extend(["", f"Equipped {pair.family} · Unchanged", stats])
+    for item in profile.equipped_amulets.values():
+        lines.extend(["", f"Equipped {item.name} · Unchanged", item.stats])
+    if profile.amulets:
+        for label, hive in (("Current", before), ("After Swaps", after)):
+            rating = evaluate(profile, catalog, hive)
+            points = f"   {rating.scores[0]:.1f} vs {rating.scores[1]:.1f} pts" if rating.scores else ""
+            lines.append(f"{label} · {rating.verdict}{points}")
     return lines
 
 
@@ -185,18 +189,23 @@ class Search:
     incomplete: bool = False
 
 
-def missing_bees(hive, combo, catalog):
+def missing_requirements(hive, combo):
     available = {i for i, cell in enumerate(hive.cells) if cell.bee}
-    missing = Counter()
     for req in sorted(combo.cells, key=lambda c: not c.gifted):
         suitable = next((i for i in available if reason(hive.cells[i], req, combo.mutation) == "Matches"), None)
         if suitable is None:
-            title = ("Gifted " if req.gifted else "") + catalog.bees[req.bee].name
-            if combo.mutation:
-                title += " · " + combo.mutation
-            missing[title] += 1
+            yield req
         else:
             available.remove(suitable)
+
+
+def missing_bees(hive, combo, catalog):
+    missing = Counter()
+    for req in missing_requirements(hive, combo):
+        title = ("Gifted " if req.gifted else "") + catalog.bees[req.bee].name
+        if combo.mutation:
+            title += " · " + combo.mutation
+        missing[title] += 1
     return [f"{count} × {title}" for title, count in missing.items()]
 
 

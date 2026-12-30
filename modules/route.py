@@ -1,5 +1,6 @@
 from dataclasses import dataclass, field
 
+from .analysis import equipped_stats
 from .matches import layouts
 from .models import Objective, Quest
 from .planner import missing_bees
@@ -129,6 +130,7 @@ class Step:
     combo: str | None = None
     moves: int = 0
     impacts: list[Impact] = field(default_factory=list)
+    field_bonus: float = 0
 
     @property
     def score(self):
@@ -137,6 +139,9 @@ class Step:
 
 def plan_route(profile, catalog):
     settings = profile.route
+    bonuses = [(item.name, key.name, float(value), raw)
+               for item, key, value, raw in equipped_stats(profile, catalog)
+               if key.unit == "%" and key.name.endswith(" pollen")]
     candidates = {}
     blocked = {}
     for quest in profile.quests:
@@ -200,6 +205,11 @@ def plan_route(profile, catalog):
                     move = int(bool(settings.location and settings.location != item.id))
                     step = candidates.setdefault(("field", item.id), Step(item.name, field_id=item.id, moves=move))
                     impact = Impact(quest, goal, weight, reason)
+                    if kind == "Pollen":
+                        for name, stat, amount, raw in bonuses:
+                            if stat == item.name.casefold() + " pollen":
+                                step.field_bonus = max(step.field_bonus, amount)
+                                impact.reason += f" {name} · {raw} helps break ties between fields."
                     sample = settings.samples.get(item.id)
                     value = measured(sample, kind, color)
                     if value is not None and not goal.rounded:
@@ -213,5 +223,5 @@ def plan_route(profile, catalog):
                 group = (kind, goal.title.casefold(), color)
                 step = candidates.setdefault(group, Step(goal.title))
                 step.impacts.append(Impact(quest, goal, 1, "Perform the task and record the confirmed counter."))
-    ranked = sorted(candidates.values(), key=lambda s: (-s.score, s.moves, s.name.casefold()))
+    ranked = sorted(candidates.values(), key=lambda s: (-s.score, s.moves, -s.field_bonus, s.name.casefold()))
     return ranked[:3], sorted(blocked.values())
