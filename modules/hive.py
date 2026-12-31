@@ -46,7 +46,6 @@ class HiveMap(QGraphicsView):
         x = (self.viewport().width() - w * 4.10) / 2 + i % 5 * .775 * w
         y = (self.viewport().height() - w * height) / 2 + (i // 5 + (i % 5 % 2) / 2) * .88 * w
         h = .83 * w
-        y = self.viewport().height() - y - h
         return QPolygonF([QPointF(x + a * w, y + b * h) for a, b in
                           ((0, .5), (.25, 0), (.75, 0), (1, .5), (.75, 1), (.25, 1))])
 

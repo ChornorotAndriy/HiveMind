@@ -160,7 +160,6 @@ def edit_quest(window, quest=None, template=None, repeat=False):
                 options["rounded"] = False
             else:
                 options["id"] = goal.id
-                options["source"] = goal.source
         entry = (title, current, target, combo, options)
         items.append(entry)
         hint = label("", "muted", True)

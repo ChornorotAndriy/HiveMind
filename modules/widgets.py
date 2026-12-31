@@ -236,9 +236,7 @@ class Dialog(QDialog):
         buttons.addStretch()
         if cancel:
             buttons.addWidget(Button(cancel, self.reject))
-        action = Button(name, lambda: self.submit(save), True)
-        buttons.addWidget(action)
-        return action
+        buttons.addWidget(Button(name, lambda: self.submit(save), True))
 
     def submit(self, save):
         try:
@@ -258,7 +256,7 @@ def message(parent, title, text, confirm=None):
     return dialog.exec() == QDialog.Accepted
 
 
-def pick_file(parent, title, pattern, saving=False, filename="", multiple=False):
+def pick_file(parent, title, pattern, saving=False, filename=""):
     dialog = QFileDialog(parent, title, "", pattern)
     dialog.setOption(QFileDialog.DontUseNativeDialog)
     dialog.setLocale(QLocale(QLocale.English))
@@ -267,6 +265,6 @@ def pick_file(parent, title, pattern, saving=False, filename="", multiple=False)
         dialog.setDefaultSuffix("json")
         dialog.selectFile(filename)
     else:
-        dialog.setFileMode(QFileDialog.ExistingFiles if multiple else QFileDialog.ExistingFile)
+        dialog.setFileMode(QFileDialog.ExistingFile)
     if dialog.exec():
-        return dialog.selectedFiles() if multiple else dialog.selectedFiles()[0]
+        return dialog.selectedFiles()[0]
