@@ -312,18 +312,47 @@ def face_signature(face):
     return np.rint(np.r_[color*160, shape.ravel()*100/max(np.linalg.norm(shape), 1)])
 
 
+def face_details(samples):
+    # Ignore the horizontal and vertical lighting gradients in each color channel.
+    result = np.array(samples, dtype=np.float32, copy=True)
+    shape = result[:,3:]
+    channels = shape.reshape(-1, 3, 5, 5)
+    channels[:,:,0,1] = channels[:,:,1,0] = 0
+    shape *= 100 / np.maximum(np.linalg.norm(shape, axis=1, keepdims=True), 1)
+    return result
+
+
+def rank_faces(signatures, faces, details=False):
+    if details:
+        signatures = face_details(signatures)
+    errors = {}
+    for key, samples in faces.items():
+        if details:
+            samples = face_details(samples)
+        distance = np.linalg.norm(signatures[:,None] - samples, axis=2)
+        # A second crop should support a match when lighting is ambiguous.
+        errors[key] = np.sort(distance.min(axis=1))[:2].mean() if details else distance.min()
+    choices = tuple(sorted(errors, key=errors.get)[:3])
+    best = errors[choices[0]]
+    return choices, best, errors[choices[1]] - best
+
+
 def read_face(cell, box, faces):
     if not box:
         return CellGuess()
+    if len(faces) < 2:
+        return CellGuess(options=tuple(faces), box=box)
     signatures = np.float32([face_signature(cell[y:y+46, x:x+46])
                              for y in range(37, 54, 4) for x in range(60, 77, 4)])
-    errors = {key: np.linalg.norm(signatures[:,None] - samples, axis=2).min()
-              for key, samples in faces.items()}
-    choices = sorted(errors, key=errors.get)[:3]
-    name = ""
-    if len(choices) > 1 and errors[choices[0]] < 98 and errors[choices[1]] - errors[choices[0]] > 6:
-        name = choices[0]
-    return CellGuess(name, options=tuple(choices), box=box)
+    choices, error, gap = rank_faces(signatures, faces)
+    if error < 98 and gap > 12:
+        return CellGuess(choices[0], options=choices, box=box)
+    other, score, lead = rank_faces(signatures, faces, details=True)
+    if score < 98 and lead > 10:
+        return CellGuess(other[0], options=other, box=box)
+    if choices[0] == other[0] and error < 98 and gap > 6 and gap + lead > 10:
+        return CellGuess(choices[0], options=choices, box=box)
+    return CellGuess(options=choices, box=box)
 
 
 @lru_cache(maxsize=1)
