@@ -87,6 +87,7 @@ class Hive(Record):
 class Objective(Record):
     id: Text = Field(default_factory=new_id)
     title: Text
+    source: str = ""
     current: int = Field(ge=0)
     target: int = Field(gt=0)
     combo: str | None = None
