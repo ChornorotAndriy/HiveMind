@@ -1,3 +1,5 @@
+-- Creates the tables that store HiveMind data.
+-- Создаёт таблицы для хранения данных HiveMind.
 CREATE TABLE IF NOT EXISTS profiles (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL,

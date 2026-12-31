@@ -1,3 +1,5 @@
+# Shows bee combos and tracks which ones you have unlocked.
+# Показывает комбо пчёл и отмечает, какие из них уже открыты.
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import QComboBox, QLineEdit, QListWidget, QListWidgetItem

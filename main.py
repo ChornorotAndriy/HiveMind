@@ -1,3 +1,5 @@
+# Starts HiveMind and shows any startup errors.
+# Запускает HiveMind и сообщает об ошибках запуска.
 from modules.catalog import CatalogError
 
 

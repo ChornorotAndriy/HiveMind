@@ -1,3 +1,5 @@
+# Defines the buttons, menus and dialogs used throughout the app.
+# Задаёт вид и поведение кнопок, меню и окон приложения.
 import re
 from functools import lru_cache
 

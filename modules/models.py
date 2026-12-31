@@ -1,3 +1,5 @@
+# Defines what a player profile stores and checks the data.
+# Описывает и проверяет данные профиля игрока.
 import sys
 from datetime import datetime
 from pathlib import Path

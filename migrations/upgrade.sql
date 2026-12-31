@@ -1,3 +1,5 @@
+-- Updates older databases while keeping player data.
+-- Обновляет старые базы с сохранением данных игрока.
 ALTER TABLE history RENAME TO legacy_records;
 ALTER TABLE profiles ADD COLUMN data TEXT NOT NULL DEFAULT '{}';
 

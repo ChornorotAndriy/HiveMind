@@ -1,3 +1,5 @@
+# Shows each bee swap and tracks completed steps.
+# Показывает порядок перестановок пчёл и отмечает выполненные шаги.
 from concurrent.futures import ThreadPoolExecutor
 from sqlite3 import Error
 from threading import Event

@@ -1,3 +1,5 @@
+# Scores two amulets for your hive and explains the result.
+# Оценивает два амулета для выбранного улья и объясняет результат.
 from dataclasses import dataclass
 
 from .analysis import compare, comparison_keys, overview, parse_stats, range_warnings, tier_ranges

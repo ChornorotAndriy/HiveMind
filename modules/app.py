@@ -1,3 +1,5 @@
+# Opens the main window and switches between pages and profiles.
+# Открывает главное окно и переключает разделы и профили.
 import os
 import sqlite3
 import sys

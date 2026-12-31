@@ -1,3 +1,5 @@
+# Shows quests, progress and what to do next.
+# Показывает квесты, прогресс и следующий шаг.
 from typing import get_args
 
 from PySide6.QtCore import Qt, QTimer

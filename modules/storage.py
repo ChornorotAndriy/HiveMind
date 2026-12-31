@@ -1,3 +1,5 @@
+# Saves and loads profiles, hive drafts and swap plans.
+# Сохраняет и загружает профили, черновики улья и планы перестановок.
 import json
 import sqlite3
 from pathlib import Path

@@ -1,3 +1,5 @@
+# Calculates hive stats, honey earnings and differences between amulets.
+# Считает показатели улья, добычу мёда и разницу между амулетами.
 import re
 from collections import Counter
 from datetime import datetime, timedelta

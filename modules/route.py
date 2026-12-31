@@ -1,3 +1,5 @@
+# Finds fields and actions that help with several quests at once.
+# Подбирает поля и действия для нескольких квестов сразу.
 from dataclasses import dataclass, field
 
 from .analysis import equipped_stats

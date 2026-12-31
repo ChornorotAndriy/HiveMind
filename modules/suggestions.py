@@ -1,3 +1,5 @@
+# Suggests hive changes and shows which bonuses you could lose.
+# Предлагает изменения в улье и предупреждает о возможной потере бонусов.
 from dataclasses import dataclass
 
 from .analysis import equipped_stats, overview

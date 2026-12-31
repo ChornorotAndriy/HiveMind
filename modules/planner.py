@@ -1,3 +1,5 @@
+# Plans bee swaps and checks how they affect combos and quests.
+# Планирует перестановки пчёл и проверяет их влияние на комбо и квесты.
 from collections import Counter
 from concurrent.futures import CancelledError
 from dataclasses import dataclass, field

@@ -1,3 +1,5 @@
+# Records honey earnings and shows them on a chart.
+# Записывает добычу мёда и показывает её на графике.
 from datetime import datetime
 
 from PySide6.QtCore import Qt, QPointF, QRectF, QDate

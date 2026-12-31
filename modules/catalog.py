@@ -1,3 +1,5 @@
+# Loads and checks game data about bees, combos, fields and amulets.
+# Загружает и проверяет данные о пчёлах, комбо, полях и амулетах.
 import json
 from datetime import date
 from functools import cached_property

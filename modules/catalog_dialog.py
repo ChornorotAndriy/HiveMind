@@ -1,3 +1,5 @@
+# Shows game data updates and lets you restore an earlier version.
+# Показывает обновления игровых данных и позволяет вернуть прежнюю версию.
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path

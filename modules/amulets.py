@@ -1,3 +1,5 @@
+# Shows amulet stats side by side and saves your choice.
+# Сравнивает характеристики двух амулетов и сохраняет выбор.
 from typing import get_args
 
 from PySide6.QtWidgets import QCheckBox, QGridLayout, QPlainTextEdit, QSpinBox

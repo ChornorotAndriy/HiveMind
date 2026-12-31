@@ -1,3 +1,5 @@
+# Displays the hive and lets you edit bees and preview changes.
+# Показывает улей и позволяет менять пчёл и их расстановку.
 from math import ceil
 
 from PySide6.QtCore import Qt, QPointF, QRectF, QVariantAnimation, Signal

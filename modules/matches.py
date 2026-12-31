@@ -1,3 +1,5 @@
+# Finds bee arrangements that match a combo or rune.
+# Ищет расстановки пчёл, которые подходят для комбо или руны.
 from dataclasses import dataclass
 from functools import lru_cache
 

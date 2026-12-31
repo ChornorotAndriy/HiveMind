@@ -1,3 +1,5 @@
+# Checks how a game data update would affect your profile.
+# Проверяет, как обновление игровых данных повлияет на профиль.
 import json
 from concurrent.futures import CancelledError
 
