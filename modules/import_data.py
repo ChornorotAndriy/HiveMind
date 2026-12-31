@@ -66,7 +66,7 @@ def normalized(text):
 
 def detect_kind(lines, catalog):
     text = " ".join(line.text for line in lines)
-    if re.search(r"\b(amulet|passive|convert rate|critical chance|capacity)\b|[+×]\s*\d", text, re.I):
+    if re.search(r"amulet\b|\b(passive|convert rate|critical chance|capacity)\b|[+×]\s*\d", text, re.I):
         return "Amulets"
     if COUNTER.search(text) or any(q.name.casefold() in text.casefold() for q in catalog.season.quests):
         return "Quests"
@@ -75,20 +75,31 @@ def detect_kind(lines, catalog):
 
 def read_cards(lines, width, catalog):
     tiers = catalog.book.amulets
-    passives = {s.casefold(): s for tier in tiers for s in tier.passives}
+    passives = {s.casefold().replace(" ", ""): s for tier in tiers for s in tier.passives}
     names = {name.casefold(): name for tier in tiers for s in tier.ranges for name in stat_names(s)}
+    compact = {key.replace(" ", ""): name for key, name in names.items()}
+    headers = [line for line in lines if "amulet" in line.text.casefold()]
+    if len(headers) == 1:
+        lines = [line for line in lines if line.y >= headers[0].y]
 
     def read(group):
         card = Card()
-        for line in sorted(group, key=lambda l: (l.y, l.x)):
+        group = sorted(group, key=lambda l: (l.y, l.x))
+        skip = False
+        for i, line in enumerate(group):
+            if skip:
+                skip = False
+                continue
             text = line.text.strip()
             key = normalized(text)
             first = key.partition(" ")[0]
+            if key == "keepold":
+                first = "keep"
             if first in ROLES:
                 card.role = ROLES[first]
             if "amulet" in key or key in [t.name.casefold() for t in tiers]:
                 for item in tiers:
-                    if item.name.casefold() in key.split("amulet")[0]:
+                    if item.name.casefold().replace(" ", "") in key.split("amulet")[0].replace(" ", ""):
                         card.family = item.name
                         if item.tier and item.tier.casefold() in key:
                             card.tier = item.tier
@@ -98,11 +109,11 @@ def read_cards(lines, width, catalog):
                 continue
             if first in ROLES:
                 continue
-            passive = re.sub(r"^passive\s*:?\s*", "", text, flags=re.I).strip().casefold()
+            passive = re.sub(r"^\+?\s*passive\s*:?\s*", "", text, flags=re.I).casefold().replace(" ", "")
             if passive in passives:
                 card.stats.append("Passive: " + passives[passive])
             else:
-                stat = re.fullmatch(r"([+\-×xX]?)\s*(\d[\d,.]*)\s*(%?)\s*(.+)", text)
+                stat = re.fullmatch(r"([+\-×xX]?)\s*(\d[\d,.]*)\s*(%?)\s*([A-Za-z].*)", text)
                 if not stat:
                     if text:
                         options = get_close_matches(passive, passives, n=3, cutoff=.55)
@@ -110,6 +121,13 @@ def read_cards(lines, width, catalog):
                         card.warnings.append(f"Check {text}" + (f" · {hint}" if hint else ""))
                     continue
                 sign, value, unit, name = stat.groups()
+                key = name.casefold().replace(" ", "")
+                if i + 1 < len(group):
+                    joined = key + group[i+1].text.casefold().replace(" ", "")
+                    if joined in compact:
+                        key = joined
+                        skip = True
+                name = compact.get(key, name)
                 if re.fullmatch(r"\d{1,3}(,\d{3})+", value) and sign == "+" and not unit:
                     value = value.replace(",", "")
                 if not sign and not unit:
@@ -127,22 +145,64 @@ def read_cards(lines, width, catalog):
     a, b = read(left), read(right)
     if not (a.stats or a.family or a.role) or not (b.stats or b.family or b.role):
         return [read(lines)]
-    return [b, a] if a.role == "New" or b.role == "Current" else [a, b]
+    if a.role == "New" or b.role == "Current":
+        a, b = b, a
+    if len(headers) == 1 and a.stats and b.stats:
+        a.family = b.family = a.family or b.family
+        b.tier = b.tier or a.tier
+        a.tier = ""
+        if b.tier:
+            a.warnings.append("Check the current tier. The heading describes the new amulet.")
+    return [a, b]
+
+
+def quest_count(value):
+    value = value.replace(" ", "").replace("\u00a0", "")
+    if "." in value and re.fullmatch(r"\d{1,3}(?:[.,]\d{3})+", value):
+        return re.sub(r"[.,]", "", value)
+    return value
+
+
+def objective_key(title):
+    return normalized(title).replace(" ", "")
+
+
+def objective_title(text):
+    # Restore word boundaries lost by OCR. Keep the original reading in row.raw.
+    text = re.sub(r"(?<=[a-z])(?=[A-Z][a-z]|\d)|(?<=\d)(?=[A-Za-z])", " ", text)
+    text = re.sub(r'(\d)\s*"([^"]+)"\s*', r'\1 "\2" ', text).strip()
+    text = re.sub(r"\bG[0o][0o]\b", "Goo", text)
+    text = re.sub(r"(Quests|Combos|Upgrade|higher)in\b", r"\1 in", text)
+    text = re.sub(r"\s*DDoS\s*", " DDoS ", text).strip()
+    return text.replace("orhigher", "or higher").replace("togiveto", "to give to")
 
 
 def read_quests(lines, catalog):
     cards, card = [], QuestCard()
     templates = {normalized(t.name): t for t in catalog.season.quests}
+    templates.update({normalized(f"{t.npc}'s {t.name}"): t for t in catalog.season.quests})
     npcs = {t.npc.casefold(): t.npc for t in catalog.season.quests}
     previous = ""
     for line in sorted(lines, key=lambda l: (l.y, l.x)):
         text = line.text.strip()
-        match = COUNTER.search(text)
-        if match:
-            title = text[:match.start()].strip(" :-(") or previous
-            current, target = (value.replace(" ", "") for value in match.groups())
-            raw = text if title != previous else f"{title} {text}"
-            warning = "Check the numbers." if line.confidence < .85 else ""
+        if text.replace(" ", "").casefold() in ("questmenu", "alwayspin") or text == "X":
+            previous = ""
+            continue
+        corrected = re.sub(r"(?<!\w)O(?=\s*/\s*\d)", "0", text)
+        match = COUNTER.search(corrected)
+        complete = None
+        if text == "Complete!":
+            complete = re.match(r"(?:Collect|Defeat|Donate)\s*(\d[\d,.]*\d|\d)([KMBT]\b)?", previous, re.I)
+        if match or complete:
+            raw = f"{previous} {text}".strip()
+            if match:
+                title = f"{previous} {text[:match.start()]}".strip(" .:-(")
+                current, target = map(quest_count, match.groups())
+            else:
+                title = previous.rstrip(".")
+                current = target = quest_count(complete[1] + (complete[2] or ""))
+            title = objective_title(title)
+            warning = "Check the numbers." if line.confidence < .85 or corrected != text or complete else ""
             try:
                 amount(current)
                 amount(target)
@@ -178,6 +238,8 @@ def read_quests(lines, catalog):
                 continue
             if previous and not card.name and not card.rows:
                 card.name = previous
+            elif previous:
+                text = f"{previous} {text}"
             previous = text
     if card.rows or card.name:
         cards.append(card)
@@ -200,13 +262,13 @@ def merge_quest(profile, card, quest_id=None, replace=False, run=1, catalog=None
         current, target = amount(row.current), amount(row.target)
         if target <= 0 or current > target:
             raise ValueError(f"Check the counts for {title}.")
-        key = normalized(title)
+        key = objective_key(title)
         if key in seen:
             raise ValueError(f"Repeated objective · keep the latest reading for {title}.")
         seen.add(key)
-        matches = [g for g in goals if normalized(g.title) == key]
+        matches = [g for g in goals if objective_key(g.title) == key]
         if not matches:
-            matches = [g for g in goals if g.source and normalized(COUNTER.split(g.source, 1)[0]) == key]
+            matches = [g for g in goals if g.source and objective_key(COUNTER.split(g.source, 1)[0]) == key]
         if len(matches) > 1:
             raise ValueError(f"More than one objective matches {title}. Rename one before importing.")
         rounded = any(re.search(r"[KMBT]$", v.strip(), re.I) for v in (row.current, row.target))
@@ -222,7 +284,7 @@ def merge_quest(profile, card, quest_id=None, replace=False, run=1, catalog=None
             goal = Objective(title=title, **data)
             if catalog:
                 template = next((t for t in catalog.season.quests if t.name == card.name and t.npc == card.npc), None)
-                entry = next((g for g in template.goals if normalized(g.title) == key), None) if template else None
+                entry = next((g for g in template.goals if objective_key(g.title) == key), None) if template else None
                 if entry:
                     goal.field, goal.combo = entry.field, entry.combo
                     if goal.combo:

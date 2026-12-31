@@ -81,7 +81,7 @@ def cell_groups(cells, distance):
             yield group
 
 
-def game_grid(image, group, scale):
+def game_grid(image, group, scale, gold):
     width, height = np.median([b[2:] for b in group], axis=0)
     steps = [(x-cx, y-cy) for cx,cy,_,_ in group for x,y,_,_ in group
              if abs(x-cx) < .32 * width and .9 * height < y-cy < 1.55 * height]
@@ -118,12 +118,14 @@ def game_grid(image, group, scale):
     matrix, mask = cv2.findHomography(np.float32(cells), np.float32(points), cv2.RANSAC, dy*.1)
     if matrix is None or mask.sum() < 10:
         return
-    visible = [round(r + (i % 2)/2) for (i,r), ok in zip(cells, mask.ravel()) if ok]
-    first, last = min(visible), max(visible)
+    visible = [(i, round(r + (i % 2)/2)) for (i,r), ok in zip(cells, mask.ravel()) if ok]
+    first = min(row for i, row in visible)
+    last = max(row for i, row in visible)
     if last - first >= 10:
         return
     rows = [[(i, row - (i % 2)/2) for i in range(5)] for row in range(first, first+11)]
     grid = cv2.perspectiveTransform(np.float32(rows), matrix)
+    top_column = max(i for i, row in visible if row == first)
     boxes = []
     for j, line in enumerate(grid[:-1]):
         row = []
@@ -135,6 +137,12 @@ def game_grid(image, group, scale):
                 continue
             if not 0 <= x < image.shape[1] or not 0 <= y < image.shape[0]:
                 continue
+            if j == 0 and i > top_column and y > .5*h and x > .2*w:
+                left, right = round(x-.2*w), round(x+.2*w)
+                rim = gold[round(y-.49*h):round(y-.4*h), left:right]
+                center = gold[round(y-.16*h):round(y+.16*h), left:right]
+                if rim.size and center.size and rim.mean() > .8 and center.mean() < .25:
+                    top_column = i
             level = image[max(0,round(y-.18*h)):round(y+.18*h), max(0,round(x-.62*w)):round(x-.16*w)]
             face = image[max(0,round(y-.25*h)):round(y+.25*h), max(0,round(x-.25*w)):round(x+.25*w)]
             if not level.size or level.std() < 23 or face.std() < 12:
@@ -148,7 +156,9 @@ def game_grid(image, group, scale):
         boxes = row + boxes
     if sum(bool(b) for b in boxes) < len(visible) * .7:
         return
-    while boxes and not boxes[-1]:
+    # Keep the last outlined cell even when its face or level is covered.
+    last_outline = len(boxes) - 5 + top_column
+    while len(boxes) > last_outline + 1 and not boxes[-1]:
         boxes.pop()
     # One step between centers is 96 pixels on the straightened board.
     # На выровненном снимке между центрами соседних рядов 96 пикселей.
@@ -176,12 +186,16 @@ def game_grids(image):
     frame = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA) if scale < 1 else image
     hsv = cv2.cvtColor(frame, cv2.COLOR_RGB2HSV)
     gray = cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY)
+    gold = cv2.inRange(hsv, (10, 85, 64), (34, 255, 255)) > 0
     grids = []
     for hue in (29, 27):
-        for group in cell_groups(gold_cells(hsv, hue), 1.68):
-            if len(group) < 10:
-                continue
-            grid = game_grid(gray, group, scale)
+        cells = gold_cells(hsv, hue)
+        groups = [g for g in cell_groups(cells.copy(), 1.68) if len(g) >= 10]
+        # An obstruction across a row can split one hive into two groups.
+        if len(groups) > 1:
+            groups = [g for g in cell_groups(cells, 1.88) if len(g) >= 10]
+        for group in groups:
+            grid = game_grid(gray, group, scale, gold)
             if grid:
                 grids.append(grid)
         if grids:
@@ -409,6 +423,45 @@ def read_levels(image, hive):
             guess.level = int(text)
 
 
+@lru_cache(maxsize=1)
+def rim_samples():
+    # Scan from the face to the outer frame on each side of a 176 × 136 cell.
+    corners = np.float32([(-1,-1), (1,-1), (2,0), (1,1), (-1,1), (-2,0), (-1,-1)])
+    corners[:, 0] *= 2/3
+    along = np.linspace(.08, .92, 21, dtype=np.float32)
+    rays = corners[:-1, None] + along[:, None] * np.diff(corners, axis=0)[:, None]
+    radius = np.arange(21, 50, dtype=np.float32)
+    return np.float32([88, 68]) + rays.reshape(-1, 1, 2) * radius[:, None]
+
+
+def game_gifted(cell):
+    samples = cv2.remap(cell, rim_samples(), None, cv2.INTER_LINEAR)
+    red, green, blue = cv2.split(samples.astype(np.float32))
+    gold = (red > 100) & (green > .46*red) & (green < .86*red) & (blue < .52*red)
+    frame = gold[:, 16:]
+    light = np.percentile(np.where(frame, red[:, 16:], 0), 85)
+    # Photos of a monitor can give both the gold frame and the yellow stripe a blue cast.
+    cast = np.median(blue[:, 16:][frame]) if frame.any() else 0
+    bright = np.minimum(red, green) > max(145, .82*light)
+    yellow = bright & (red > .89*green) & (green > .91*red - .05*cast) & (blue < .4*green + .5*cast)
+
+    # Look for at least two adjacent yellow pixels across the rim.
+    band = yellow[:, 9:23]
+    hits = (band[:, :-1] & band[:, 1:]).any(axis=1)
+    sides = hits.reshape(6, -1).mean(axis=1)
+    glow = np.sort(sides)[-3:].mean()
+    background = yellow[:, :7].mean()
+    # Linear SVM fitted on eight calibration hives. Leave weak readings unknown.
+    score = 1.086 * glow + 1.810 * sides.max() - .677 * background - 1.241
+    visible = (frame.reshape(6, -1).mean(axis=1) > .14).sum()
+    strong = (sides > .30).sum()
+    if score > .35 and background < .82 and strong >= (2 if visible >= 2 else 4):
+        return True
+    if score < -.45 and visible >= 3:
+        return False
+    return None
+
+
 def read_game_hive(image, boxes, transform, faces):
     board = cv2.warpPerspective(image, transform, (672, 1104), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP)
     hive = []
@@ -419,6 +472,7 @@ def read_game_hive(image, boxes, transform, faces):
         guess = read_face(cell, box, faces)
         if box:
             guess.level = read_level(cell)
+            guess.gifted = game_gifted(cell)
         hive.append(guess)
     read_levels(image, hive)
     return hive

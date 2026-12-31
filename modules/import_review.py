@@ -74,7 +74,8 @@ def review_hive(dialog, box, guesses):
         level = spin(0, 99, guess.level or 0)
         level.setSpecialValueText("?")
         fields.addWidget(level)
-        gifted = choice(["Unknown", "Gifted", "Standard"], "Gifted" if guess.gifted else "Unknown")
+        status = {None: "Unknown", True: "Gifted", False: "Standard"}[guess.gifted]
+        gifted = choice(["Unknown", "Gifted", "Standard"], status)
         fields.addWidget(gifted, 1)
         if not guess.species:
             reason = "Icon unclear" if guess.box else "Cell is hidden"
