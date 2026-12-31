@@ -6,7 +6,7 @@ from threading import Event
 
 from PySide6.QtCore import Qt, QRect, QPoint, QTimer, Signal
 from PySide6.QtGui import QColor, QImage, QImageReader, QPainter, QPen, QPixmap, QPolygon
-from PySide6.QtWidgets import QRubberBand, QWidget
+from PySide6.QtWidgets import QComboBox, QRubberBand, QSpinBox, QWidget
 
 from .import_data import read_cards, read_quests
 from .import_review import review_amulets, review_hive, review_quests
@@ -385,6 +385,9 @@ class Screenshot(Dialog):
                 self.VIEW.BOXES = [g.box for g in items[index] if g.box]
                 self.VIEW.update()
             self.CHANGES = editor(self, box, items[index])
+            for field in box.parentWidget().findChildren(QWidget):
+                if isinstance(field, (QComboBox, QSpinBox)):
+                    field.installEventFilter(self)
             box.addStretch()
             self.SAVE.setEnabled(True)
         select.currentIndexChanged.connect(display)
