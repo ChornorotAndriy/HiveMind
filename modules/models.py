@@ -12,7 +12,9 @@ from .catalog import ROOT, Text, load_catalog
 from .matches import fits
 
 
-LOCAL_ASSETS = (Path(sys.executable).parent if getattr(sys, "frozen", False) else ROOT) / "assets"
+LOCAL_ASSETS = ROOT / "assets"
+if getattr(sys, "frozen", False) and not (LOCAL_ASSETS / "bee_faces.json").is_file():
+    LOCAL_ASSETS = Path(sys.executable).parent / "assets"
 IMAGES = LOCAL_ASSETS / "bees"
 Goal = Literal["Mixed", "Blue", "Red", "White", "Undecided"]
 Priority = Literal["Quests", "Gathering", "Conversion", "Combat"]

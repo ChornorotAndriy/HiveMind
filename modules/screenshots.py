@@ -259,6 +259,8 @@ class Screenshot(Dialog):
             self.STOPPED.set()
             self.JOB.cancel()
             self.JOB = None
+            self.clear()
+            self.EXTRA = None
         self.STOP.hide()
         self.READ.setEnabled(True)
         self.STATUS.setText("Recognition stopped. Adjust the image or try again.")
