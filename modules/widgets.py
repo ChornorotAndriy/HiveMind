@@ -3,7 +3,7 @@
 import re
 from functools import lru_cache
 
-from PySide6.QtCore import Qt, QVariantAnimation, QLocale, QRectF, QDir
+from PySide6.QtCore import Qt, QEvent, QVariantAnimation, QLocale, QRectF, QDir
 from PySide6.QtGui import QColor, QFontDatabase, QFontMetricsF, QPixmap, QPainter, QPainterPath
 from PySide6.QtWidgets import (
     QComboBox, QDialog, QFormLayout, QFrame, QHBoxLayout, QLabel, QPushButton,
@@ -225,6 +225,13 @@ class Dialog(QDialog):
         bar.addWidget(Button("×", self.reject))
         self.ERROR = label("", "error", True)
         self.ERROR.hide()
+
+    def eventFilter(self, obj, event):
+        # Let the list scroll without changing the value under the cursor.
+        if event.type() == QEvent.Wheel:
+            event.ignore()
+            return True
+        return super().eventFilter(obj, event)
 
     def mousePressEvent(self, event):
         if event.position().y() < 57 and self.windowHandle():

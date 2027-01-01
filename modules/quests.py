@@ -149,6 +149,7 @@ def edit_quest(window, quest=None, template=None, repeat=False):
         for item in (current, target):
             item.setMinimumWidth(item.fontMetrics().horizontalAdvance("0000000000") + 27)
         combo = combo_choice(catalog, goal.combo if goal else None, True)
+        combo.installEventFilter(dialog)
         combo.setMinimumWidth(182)
         combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         for item, size in ((title, 3), (current, 1), (label("/"), 0), (target, 1), (combo, 2)):
@@ -274,6 +275,7 @@ def field_guide(window):
             line.addWidget(label(f"{field.bees} bees" if field.bees else "No gate", "muted"), 2)
             line.addWidget(label("   ".join(f"{v:g}% {k}" for k, v in field.percent.items()), "muted", True), 5)
             picker = choice(["Auto", "Available", "Locked"])
+            picker.installEventFilter(dialog)
             picker.setCurrentIndex({None: 0, True: 1, False: 2}[route.access.get(field.id)])
             choices[field.id] = picker
             line.addWidget(picker)

@@ -434,9 +434,23 @@ def rim_samples():
     return np.float32([88, 68]) + rays.reshape(-1, 1, 2) * radius[:, None]
 
 
-def game_gifted(cell):
+def rim_colors(cell):
     samples = cv2.remap(cell, rim_samples(), None, cv2.INTER_LINEAR)
-    red, green, blue = cv2.split(samples.astype(np.float32))
+    return cv2.split(samples.astype(np.float32))
+
+
+def yellow_peaks(red, green, blue):
+    # Pure yellow has little blue and nearly equal red and green.
+    yellow = np.minimum(red, green) - blue - 1.5*np.abs(red-green)
+    pairs = np.minimum(yellow[:, :-1], yellow[:, 1:])
+    rim = np.percentile(pairs[:, 9:22].max(axis=1), 95)
+    edge = np.percentile(pairs[:, 22:].max(axis=1), 95)
+    face = np.percentile(pairs[:, :6].max(axis=1), 75)
+    return rim, edge, face
+
+
+def game_gifted(cell, reference=None):
+    red, green, blue = rim_colors(cell)
     gold = (red > 100) & (green > .46*red) & (green < .86*red) & (blue < .52*red)
     frame = gold[:, 16:]
     light = np.percentile(np.where(frame, red[:, 16:], 0), 85)
@@ -459,12 +473,40 @@ def game_gifted(cell):
         return True
     if score < -.45 and visible >= 3:
         return False
+    if reference is None or visible < 2 or background >= .5:
+        return None
+
+    # A reflection on the outer frame can be just as bright as the stripe.
+    rim, edge, face = yellow_peaks(red, green, blue)
+    if rim >= reference - 25 and rim > edge + 20:
+        return True
+    if rim <= reference - 40 and rim <= max(edge, face) + 40:
+        return False
     return None
+
+
+def read_gifted(cells):
+    gifted = []
+    uncertain = []
+    for guess, cell in cells:
+        guess.gifted = game_gifted(cell)
+        if guess.gifted:
+            gifted.append(cell)
+        elif guess.gifted is None:
+            uncertain.append((guess, cell))
+
+    if not uncertain or len(gifted) < 5:
+        return
+    reference = median(yellow_peaks(*rim_colors(cell))[0] for cell in gifted)
+    if reference > 65:
+        for guess, cell in uncertain:
+            guess.gifted = game_gifted(cell, reference)
 
 
 def read_game_hive(image, boxes, transform, faces):
     board = cv2.warpPerspective(image, transform, (672, 1104), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP)
     hive = []
+    visible = []
     for i, box in enumerate(boxes):
         x = 96 + i%5*96
         y = 120 + ((len(boxes)-1)//5 - i//5)*96 - (i%5%2)*48
@@ -472,8 +514,9 @@ def read_game_hive(image, boxes, transform, faces):
         guess = read_face(cell, box, faces)
         if box:
             guess.level = read_level(cell)
-            guess.gifted = game_gifted(cell)
+            visible.append((guess, cell))
         hive.append(guess)
+    read_gifted(visible)
     read_levels(image, hive)
     return hive
 
