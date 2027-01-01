@@ -66,6 +66,9 @@ def normalized(text):
 
 def detect_kind(lines, catalog):
     text = " ".join(line.text for line in lines)
+    letters = [c for c in text if c.isalpha()]
+    if letters and sum(not c.isascii() for c in letters) > len(letters) / 2:
+        return ""
     if re.search(r"amulet\b|\b(passive|convert rate|critical chance|capacity)\b|[+×]\s*\d", text, re.I):
         return "Amulets"
     if COUNTER.search(text) or any(q.name.casefold() in text.casefold() for q in catalog.season.quests):
@@ -167,6 +170,10 @@ def objective_key(title):
     return normalized(title).replace(" ", "")
 
 
+def counter_text(text):
+    return re.sub(r"(?<!\w)O(?=\s*/\s*\d)", "0", text)
+
+
 def objective_title(text):
     # Restore word boundaries lost by OCR. Keep the original reading in row.raw.
     text = re.sub(r"(?<=[a-z])(?=[A-Z][a-z]|\d)|(?<=\d)(?=[A-Za-z])", " ", text)
@@ -179,16 +186,16 @@ def objective_title(text):
 
 def read_quests(lines, catalog):
     cards, card = [], QuestCard()
-    templates = {normalized(t.name): t for t in catalog.season.quests}
-    templates.update({normalized(f"{t.npc}'s {t.name}"): t for t in catalog.season.quests})
-    npcs = {t.npc.casefold(): t.npc for t in catalog.season.quests}
+    templates = {objective_key(t.name): t for t in catalog.season.quests}
+    templates.update({objective_key(f"{t.npc}'s {t.name}"): t for t in catalog.season.quests})
+    npcs = {objective_key(t.npc): t.npc for t in catalog.season.quests}
     previous = ""
     for line in sorted(lines, key=lambda l: (l.y, l.x)):
         text = line.text.strip()
         if text.replace(" ", "").casefold() in ("questmenu", "alwayspin") or text == "X":
             previous = ""
             continue
-        corrected = re.sub(r"(?<!\w)O(?=\s*/\s*\d)", "0", text)
+        corrected = counter_text(text)
         match = COUNTER.search(corrected)
         complete = None
         if text == "Complete!":
@@ -211,10 +218,10 @@ def read_quests(lines, catalog):
             card.rows.append(CounterRow(title, current, target, raw, warning))
             previous = ""
             continue
-        if text.casefold() in npcs:
+        if objective_key(text) in npcs:
             if card.rows:
                 cards.append(card)
-            card = QuestCard(npc=npcs[text.casefold()])
+            card = QuestCard(npc=npcs[objective_key(text)])
             previous = ""
             continue
         stage = re.fullmatch(r"(?:stage|part)\s*#?\s*(\d{1,3})", text, re.I)
@@ -222,7 +229,9 @@ def read_quests(lines, catalog):
             card.stage = max(1, int(stage[1]))
             continue
         header = re.fullmatch(r"(.{1,50}?)\s*:\s*(.+)", text)
-        template = templates.get(normalized(header[2] if header else text))
+        template = templates.get(objective_key(header[2] if header else text))
+        if template and header and objective_key(template.npc) != objective_key(header[1]):
+            template = None
         if template or header:
             if card.rows:
                 cards.append(card)
@@ -268,7 +277,7 @@ def merge_quest(profile, card, quest_id=None, replace=False, run=1, catalog=None
         seen.add(key)
         matches = [g for g in goals if objective_key(g.title) == key]
         if not matches:
-            matches = [g for g in goals if g.source and objective_key(COUNTER.split(g.source, 1)[0]) == key]
+            matches = [g for g in goals if g.source and objective_key(COUNTER.split(counter_text(g.source), 1)[0]) == key]
         if len(matches) > 1:
             raise ValueError(f"More than one objective matches {title}. Rename one before importing.")
         rounded = any(re.search(r"[KMBT]$", v.strip(), re.I) for v in (row.current, row.target))

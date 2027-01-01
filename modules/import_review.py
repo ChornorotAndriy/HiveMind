@@ -24,7 +24,7 @@ def spin(low, high, value):
 def review_hive(dialog, box, guesses):
     profile, catalog = dialog.PROFILE, dialog.STORE.CATALOG
     count = sum(bool(g.species) for g in guesses)
-    box.addWidget(label(f"{len(guesses)} cells   ·   {len(guesses)-count} unconfirmed", "heading", True))
+    box.addWidget(label(f"{len(guesses)} cells   ·   {len(guesses)-count} unidentified", "heading", True))
     box.addWidget(label("Check the first cell and every suggested bee. Hidden cells keep their saved details.", "muted", True))
     full = QCheckBox("This is the entire hive")
     replace = QCheckBox("Replace conflicting saved details")
@@ -82,6 +82,10 @@ def review_hive(dialog, box, guesses):
             if options:
                 reason += " · Check " + ", ".join(options)
             card.addWidget(label(reason, "gold", True))
+        if guess.box and guess.level is None:
+            card.addWidget(label("Level unclear. Check the digits or leave the level unknown.", "gold", True))
+        if guess.box and guess.gifted is None:
+            card.addWidget(label("Gifted mark unclear. Check the rim or leave Unknown.", "gold", True))
         editors.append((species, level, gifted))
 
     def changes():

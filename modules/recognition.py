@@ -366,6 +366,14 @@ def read_face(cell, box, faces):
         return CellGuess(other[0], options=other, box=box)
     if choices[0] == other[0] and error < 98 and gap > 6 and gap + lead > 10:
         return CellGuess(choices[0], options=choices, box=box)
+    # A larger face can lose its eyebrows or mouth in the first crop.
+    wide = np.float32([face_signature(cell[y:y+54, x:x+54])
+                       for y in range(29, 54, 4) for x in range(49, 74, 4)])
+    names, error, gap = rank_faces(wide, faces)
+    if names[0] in choices and error < 70 and gap > 12:
+        detail, score, lead = rank_faces(wide, faces, details=True)
+        if detail[0] == names[0] and score < 70 and lead > 12:
+            return CellGuess(names[0], options=names, box=box)
     return CellGuess(options=choices, box=box)
 
 
@@ -470,6 +478,13 @@ def game_gifted(cell, reference=None):
     visible = (frame.reshape(6, -1).mean(axis=1) > .14).sum()
     strong = (sides > .30).sum()
     if score > .35 and background < .82 and strong >= (2 if visible >= 2 else 4):
+        # A flat yellow face or a brighter outer reflection can imitate a stripe.
+        if visible >= 3 and (background > .35 or yellow[:, 23:].mean() > .05):
+            rim, edge, face = yellow_peaks(red, green, blue)
+            if rim < edge - 20 and edge < 200:
+                return False
+            if background > .35 and 180 < face < 250 and rim == face and rim > edge + 20:
+                return False
         return True
     if score < -.45 and visible >= 3:
         return False
@@ -503,11 +518,13 @@ def read_gifted(cells):
             guess.gifted = game_gifted(cell, reference)
 
 
-def read_game_hive(image, boxes, transform, faces):
+def read_game_hive(image, boxes, transform, faces, cancelled):
     board = cv2.warpPerspective(image, transform, (672, 1104), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP)
     hive = []
     visible = []
     for i, box in enumerate(boxes):
+        if cancelled.is_set():
+            return
         x = 96 + i%5*96
         y = 120 + ((len(boxes)-1)//5 - i//5)*96 - (i%5%2)*48
         cell = board[y-68:y+68, x-88:x+88]
@@ -517,6 +534,8 @@ def read_game_hive(image, boxes, transform, faces):
             visible.append((guess, cell))
         hive.append(guess)
     read_gifted(visible)
+    if cancelled.is_set():
+        return
     read_levels(image, hive)
     return hive
 
@@ -541,7 +560,9 @@ def recognize(image, kind, catalog, cancelled):
             if cancelled.is_set():
                 return
             if game:
-                hive = read_game_hive(image, boxes, transform, faces)
+                hive = read_game_hive(image, boxes, transform, faces, cancelled)
+                if hive is None:
+                    return
             else:
                 hive = [read_bee(image, box, templates, lines) for box in boxes]
             hives.append(hive)
